@@ -15,8 +15,16 @@ Feature: CW2 lease contract without down payment up to "Definitieve auto inzette
     Given CW2 is started and logged in as user MARTIN in administration CW2
     # And the window "CW2 - Hoofdmenu" is open and maximized on the primary screen
 
+  Scenario: 01. Navigate and verify Leasecontracten in LeaseWise module
+    When I navigate to LeaseWise in the modules
+    Then the window heading LeaseWise · Algemeen is shown
+    When I close Algemeen
+    And I open Activiteiten -> Leasecontracten in the main menu
+    Then the window heading Leasecontracten is shown
+
+
   @createLeaseContractWithoutDownPayment
-  Scenario Outline: 01. Lease quotation to contract with action Definitieve auto inzetten/Investering boeken
+  Scenario Outline: 02. Lease quotation to contract with action Definitieve auto inzetten/Investering boeken
     # Quotation
     When I navigate to LeaseWise in the modules
     Then the window heading LeaseWise · Algemeen is shown

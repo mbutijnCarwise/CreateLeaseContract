@@ -439,6 +439,19 @@ public sealed class StepDefinitionsRentWise
         });
     }
 
+    [Then("I should see the table with all the categories")]
+    public async Task ThenIShouldSeeTheTableWithAllTheCategories()
+    {
+        for (int i = 2; i <= 20; i++)
+        {
+            ILocator cell = _page.Locator($"xpath=/html/body/div[1]/div/main/div/dxbl-drawer/div/div/div/dxbl-tabs/div/div[1]/div/div/section/div[1]/div/dxbl-grid/dxbl-virtual-scroll-viewer/div/table/tbody/tr[{i}]/td[2]");
+            string categorie_label = await cell.InnerTextAsync();
+            string[] categorie = categorie_label.Split([": "], StringSplitOptions.None);
+            Assert.That(Array.Exists(Enum.GetNames<Categorie>(), name => string.Equals(name.Replace('_', ' '), categorie[1].Trim(),
+                StringComparison.OrdinalIgnoreCase)), Is.True, $"Unknown category in row {i}: '{categorie_label}'");
+        }
+    }
+
     /// <summary>
     /// Returns the text of the cell in <paramref name="row"/> under the column with header <paramref name="header"/>.
     /// The column position is determined at run time, so reordered or added columns don't break the test.

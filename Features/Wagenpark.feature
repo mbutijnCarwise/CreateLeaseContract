@@ -7,7 +7,7 @@ Feature: Wagenpark
   Background:
   Given CW2 is started and logged in as user MARTIN in administration CW2
 
-  Scenario: Navigate and verify Auto's in Wagenpark module
+  Scenario: 01.Navigate and verify Auto's in Wagenpark module
     When I navigate to Wagenpark in the modules
     Then the window heading Wagenpark · Algemeen is shown
     When I close Algemeen

@@ -38,7 +38,7 @@ Feature: RentWise rental agreement tablet signing
       | DEBITEUR | 20-11-2026      | 20-11-2026 16:24   | 20-12-2026 16:00  | A         | 250                  | 10000       | 5000     | opmerking | SL    | MAAND20 |
     And I click on button Opslaan
     Then the new quotation has been given a number
-    When I click on button OK
+    When I click on button Opslaan en sluiten
     Then the label Offertes is present
     And the new added quotation is present
 
@@ -56,19 +56,22 @@ Feature: RentWise rental agreement tablet signing
     And I fill in these fields in the Voorwaarden tab:
       | Soort |
       | SL    |
-    And I click on button Toepassen
-    And I click on button Nee
     And I click on button Opslaan
+    And I click on button Nee
+    And I click on button Opslaan en sluiten
     And I click on button Reserveringen
     Then this new reservation should be vissible in the table
     
 
-  #Scenario: 04. Navigate in Wagenpark
-  #  Given I have navigated to Wagenpark in the sub menu of Verhuuractiviteiten
-  #  When I click on button Wagenpark
+  Scenario: 04. Navigate in Wagenpark
+    Given I have navigated to Wagenpark in the sub menu of Verhuuractiviteiten
+    When I click on button Wagenpark
+    Then the label Wagenpark is present
+    And I should see the table with all the categories
+
 
   @rentWiseTabletSigning
-  Scenario: 04. Prepare a rental agreement for smartphone signing and verify it in DocWise (this scenario is based on 309220
+  Scenario: 05. Prepare a rental agreement for smartphone signing and verify it in DocWise (this scenario is based on 309220
     Given I have navigated to Overeenkomsten in the sub menu of Verhuuractiviteiten
     When I double-click the top digitally unsigned vehicle agreement
     #Then the selected rental agreement is shown
