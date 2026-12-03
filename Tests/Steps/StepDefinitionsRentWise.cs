@@ -299,6 +299,12 @@ public sealed class StepDefinitionsRentWise
         await FillAndLeaveAsync(input, value, true);
     }
 
+    [When("I store the reservation number")]
+    public async Task StoreReservationNumber()
+    {
+        _reservation.Nummer = await _page.GetByLabel("Nummer", new() { Exact = true }).First.InnerTextAsync();
+    }
+
     // Fields whose change makes the application determine the tariff again (PagePrijsberekeningWaarden),
     // which can show a "Tarief" message. Other fields need no wait for a message.
     private static readonly HashSet<string> TariffFields = ["Huurder", "Datum/tijd vertrek", "Datum/tijd retour", "Categorie", "Kenteken", "Soort", "Eenheid"];
@@ -498,8 +504,8 @@ public sealed class StepDefinitionsRentWise
         await filter.PressAsync("Enter");
 
         ILocator row = _page.GetByRole(AriaRole.Row)
-            .Filter(new() { Has = _page.GetByRole(AriaRole.Gridcell, new() { Name = kenteken, Exact = true }) })
-            .Filter(new() { Has = _page.GetByRole(AriaRole.Gridcell, new() { Name = _reservation.Kenteken, Exact = true }) });
+            .Filter(new() { Has = _page.GetByRole(AriaRole.Gridcell, new() { Name = _reservation.Kenteken, Exact = true }) })
+            .Filter(new() { Has = _page.GetByRole(AriaRole.Gridcell, new() { Name = _reservation.Nummer, Exact = true }) });
         await row.WaitForAsync(new() { State = WaitForSelectorState.Visible });
         return row;
     }

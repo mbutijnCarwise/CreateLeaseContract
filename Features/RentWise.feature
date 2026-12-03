@@ -58,6 +58,7 @@ Feature: RentWise rental agreement tablet signing
       | SL    |
     And I click on button Opslaan
     And I click on button Nee
+    And I store the reservation number
     And I click on button Opslaan en sluiten
     And I click on button Reserveringen
     Then this new reservation should be vissible in the table
