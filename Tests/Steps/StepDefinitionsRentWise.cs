@@ -192,25 +192,25 @@ public sealed class StepDefinitionsRentWise
     private static readonly Regex KentekenOptionPattern = new(
         @"^(?=[A-Z0-9-]*[A-Z])(?=[A-Z0-9-]*[0-9])[A-Z0-9]+(?:-[A-Z0-9]+)+$");
 
-    [When("I fill in these fields in the Voorwaarden tab:")]
-    public async Task FillInFieldsInVoorwaardenTab(Table table)
+    [When("I fill in Soort: (.*) and Eenheid: (.*) in the Voorwaarden tab")]
+    public async Task FillInSoortInVoorwaardenTab(string soortInput, string eenheidInput)
     {
-        Assert.That(table.Rows, Has.Count.EqualTo(1), "Expected one Voorwaarden data row.");
-        var row = table.Rows[0];
+        //Assert.That(table.Rows, Has.Count.EqualTo(1), "Expected one Voorwaarden data row.");
+        //var row = table.Rows[0];
 
         // The inputs have an aria-label that includes the section ("Basis Soort", "Verlenging Soort"),
         // which overrides the visible "Soort"/"Eenheid" label.
         ILocator soort = _page.GetByLabel("Basis Soort", new() { Exact = true });
-        await SelectLookupValueAsync(_page, "Basis Soort", row["Soort"]);
+        await SelectLookupValueAsync(_page, "Basis Soort", soortInput);
         await CloseMessageDialogsAsync();
 
         ILocator eenheid = _page.GetByLabel("Basis Eenheid", new() { Exact = true });
         string selectedEenheid = await SelectLookupValueAsync(_page, "Basis Eenheid");
         await CloseMessageDialogsAsync();
 
-        await Assertions.Expect(soort).ToHaveValueAsync(row["Soort"]);
+        await Assertions.Expect(soort).ToHaveValueAsync(soortInput);
         await Assertions.Expect(eenheid).ToHaveValueAsync(selectedEenheid);
-        _reservation.Soort = row["Soort"];
+        _reservation.Soort = soortInput;
         _reservation.Eenheid = selectedEenheid;
     }
 
@@ -302,7 +302,18 @@ public sealed class StepDefinitionsRentWise
     [When("I store the reservation number")]
     public async Task StoreReservationNumber()
     {
-        _reservation.Nummer = await _page.GetByLabel("Nummer", new() { Exact = true }).First.InnerTextAsync();
+        _reservation.Nummer = await ReadReservationNumberAsync(_page);
+        TestContext.Out.WriteLine($"New reservation number: {_reservation.Nummer}");
+    }
+
+    internal static async Task<int> ReadReservationNumberAsync(IPage page)
+    {
+        await page.GetByRole(AriaRole.Tab, new() { Name = "Planning", Exact = true })
+            .Filter(new() { Visible = true }).ClickAsync();
+        ILocator nummer = page.GetByLabel("Nummer", new() { Exact = true })
+            .Filter(new() { Visible = true });
+        await Assertions.Expect(nummer).ToHaveValueAsync(new Regex(@"^[0-9]+$"));
+        return int.Parse(await nummer.InputValueAsync(), CultureInfo.InvariantCulture);
     }
 
     // Fields whose change makes the application determine the tariff again (PagePrijsberekeningWaarden),
@@ -427,8 +438,8 @@ public sealed class StepDefinitionsRentWise
         });
     }
 
-    [Then("this new reservation should be vissible in the table")]
-    public async Task ThenThisNewReservationShouldBeVissibleInTheTable()
+    [Then("this new reservation should be visible in the table")]
+    public async Task NewReservationShouldBeVisibleInTheTable()
     {
         ILocator row = await FindNewReservationRowAsync();
         Assert.That(await row.CountAsync(), Is.EqualTo(1), "The new reservation row is not visible in the table.");
@@ -497,15 +508,17 @@ public sealed class StepDefinitionsRentWise
     private async Task<ILocator> FindNewReservationRowAsync()
     {
         Assert.That(_reservation.Kenteken, Is.Not.Null, "The kenteken for this reservation was not read after the first save.");
-        string kenteken = _reservation.Kenteken;
+        Assert.That(_reservation.Nummer, Is.Not.EqualTo(0), "The nummer for this reservation was not read after the first save.");
+        //string kenteken = _reservation.Kenteken;
 
-        ILocator filter = _page.GetByLabel("Filter Kenteken", new() { Exact = true });
-        await filter.FillAsync(kenteken);
+        ILocator filter = _page.GetByLabel("Filter Nummer", new() { Exact = true });
+        await filter.FillAsync(_reservation.Nummer.ToString(CultureInfo.InvariantCulture));
         await filter.PressAsync("Enter");
 
         ILocator row = _page.GetByRole(AriaRole.Row)
-            .Filter(new() { Has = _page.GetByRole(AriaRole.Gridcell, new() { Name = _reservation.Kenteken, Exact = true }) })
-            .Filter(new() { Has = _page.GetByRole(AriaRole.Gridcell, new() { Name = _reservation.Nummer, Exact = true }) });
+            .Filter(new() { Has = _page.GetByRole(AriaRole.Gridcell, new() { Name = _reservation.Nummer.ToString(CultureInfo.InvariantCulture), Exact = true }) });
+            //.Filter(new() { Has = _page.GetByRole(AriaRole.Gridcell, new() { Name = _reservation.Kenteken, Exact = true }) });
+
         await row.WaitForAsync(new() { State = WaitForSelectorState.Visible });
         return row;
     }

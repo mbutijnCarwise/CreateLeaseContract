@@ -39,3 +39,7 @@ Available units depend on the selected vehicle; `MAAND20` is not assumed.
 The test waits for each selected code's resolved description before continuing,
 because resolving Soort can reset Eenheid to a default value. Tariff popups are
 closed only by the registered locator handler, avoiding competing close actions.
+
+After saving, `I store the reservation number` opens the `Planning` tab and waits
+for the `Nummer` input to contain digits. It reads the input value (not its text
+content) and stores it as an integer for the reservation table's number filter.

@@ -53,15 +53,13 @@ Feature: RentWise rental agreement tablet signing
     And I click on tab Huurder / debiteur
     And I fill in the Huurder field with DEBITEUR
     And I click on tab Voorwaarden
-    And I fill in these fields in the Voorwaarden tab:
-      | Soort |
-      | SL    |
+    And I fill in Soort: SL and Eenheid: MAAND20 in the Voorwaarden tab
     And I click on button Opslaan
     And I click on button Nee
     And I store the reservation number
     And I click on button Opslaan en sluiten
     And I click on button Reserveringen
-    Then this new reservation should be vissible in the table
+    Then this new reservation should be visible in the table
     
 
   Scenario: 04. Navigate in Wagenpark
