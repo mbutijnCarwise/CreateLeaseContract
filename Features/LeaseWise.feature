@@ -1,15 +1,7 @@
-@cw2 @desktop
+@cw2 @leaseWise
 Feature: CW2 lease contract without down payment up to "Definitieve auto inzetten/Investering boeken"
-  As lease employee MARTIN
-  I want to turn a lease quotation into a contract, order the car and register it as delivered
-  So that the contract gets action "Definitieve auto inzetten/Investering boeken"
-
-  # Recorded from the CW2 desktop (WinForms) application. To be automated with Playwright once a web version with a URL exists.
-  # Remove @ignore once step definitions exist.
-  # Notes from the manual desktop run:
-  # - New dialogs sometimes open on the secondary monitor: move them to the primary screen first.
-  # - Ribbon/toolbar buttons are owner-drawn and not exposed by UI Automation; click by position relative to the window.
-  # - Open a dropdown menu ("Acties", "Bestelbon") and click the item within the same step, otherwise the menu closes.
+  As a LeaseWise user
+  I want to be able to be able to make use of the LeaseWise module
 
   Background:
     Given CW2 is started and logged in as user MARTIN in administration CW2
@@ -22,8 +14,18 @@ Feature: CW2 lease contract without down payment up to "Definitieve auto inzette
     And I open Activiteiten -> Leasecontracten in the main menu
     Then the window heading Leasecontracten is shown
 
+  # As a lease employee
+  # I want to turn a lease quotation into a contract, order the car and register it as delivered
+  # So that the contract gets action "Definitieve auto inzetten/Investering boeken"
 
-  @createLeaseContractWithoutDownPayment
+  # Recorded from the CW2 desktop (WinForms) application. To be automated with Playwright once a web version with a URL exists.
+  # Remove @ignore once step definitions exist.
+  # Notes from the manual desktop run:
+  # - New dialogs sometimes open on the secondary monitor: move them to the primary screen first.
+  # - Ribbon/toolbar buttons are owner-drawn and not exposed by UI Automation; click by position relative to the window.
+  # - Open a dropdown menu ("Acties", "Bestelbon") and click the item within the same step, otherwise the menu closes.
+
+  @createLeaseContractWithoutDownPayment @desktop
   Scenario Outline: 02. Lease quotation to contract with action Definitieve auto inzetten/Investering boeken
     # Quotation
     When I navigate to LeaseWise in the modules

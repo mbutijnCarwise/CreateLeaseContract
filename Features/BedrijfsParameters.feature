@@ -1,6 +1,6 @@
 @cw2 @bedrijfsparameters
 Feature: Bedrijfsparameters 
-  As a RentWise user
+  As a Bedrijfsparameters user
   I want to manage bedrijfsparameters
   So that I can configure the system correctly
 

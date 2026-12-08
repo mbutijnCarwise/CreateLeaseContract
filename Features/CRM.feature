@@ -1,8 +1,8 @@
-  @cw2 @CRM
-  Feature: CRM Module Navigation
-    As a user
-    I want to navigate to the CRM module
-    So that I can view and manage CRM activities
+@cw2 @CRM
+Feature: CRM Module Navigation
+  As a user
+  I want to navigate to the CRM module
+  So that I can view and manage CRM activities
 
   Background:
     Given CW2 is started and logged in as user MARTIN in administration CW2

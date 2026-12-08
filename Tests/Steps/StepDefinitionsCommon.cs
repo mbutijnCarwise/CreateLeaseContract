@@ -66,6 +66,27 @@ public class StepDefinitionsCommon
         StringAssert.Contains(label, actualTitle);
     }
 
+    [When("I wait for (.*) seconds")]
+    public async Task WaitForSeconds(int seconds)
+    {
+        await Task.Delay(seconds * 1000);
+    }
+
+    [When("I click on button (.*)")]
+    public async Task ClickOnToevoegen(string buttonName)
+    {
+        // Use the visible button: hidden copies (e.g. on tabs that are open in the background) can come first.
+        await _page.GetByRole(AriaRole.Button, new() { Name = buttonName, Exact = true })
+            .Filter(new() { Visible = true }).First.ClickAsync();
+    }
+
+    [When("I click on the second button (.*)")]
+    public async Task ClickOnTheSecondButton(string buttonName)
+    {
+        ILocator button = _page.GetByRole(AriaRole.Button, new() { Name = buttonName }).Nth(1);
+        await button.ClickAsync();
+    }
+
     [Then(@"the window heading (.*) is shown")]
     public async Task TheWindowIsShown(string windowName)
     {

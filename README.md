@@ -31,6 +31,22 @@ For explicit menu navigation, open the module without a suffix, use
 is expanded before the final item is clicked. Closing an already collapsed group
 does not reopen it.
 
+## Reading grid cells
+
+Use `GridActions.CellTextAsync(row, "Kenteken")` to read a cell by its column name.
+The helper looks up the exact header inside the row's nearest `dxbl-grid`, not
+across the whole page. It uses the header's DOM position, including helper
+columns, so column reordering does not require changing the callers.
+Missing or duplicate headers and missing data cells fail explicitly; an existing
+empty cell still returns an empty string. `GridActions.ColumnIndexAsync` shares
+the same header lookup for operations that need a column index.
+
+For filters applied with Enter, use `GridActions.FilterAsync(filter, value)`.
+The caller supplies the filter input locator, scoped to its grid or popup where
+needed. This helper only fills and submits the filter; callers still identify
+and wait for their own results. Quotations match number and licence plate,
+reservations match number, and creditor selection matches the requested code.
+
 ## RentWise reservation conditions
 
 Scenario 03 selects `Basis Soort` from the table and the first valid `Basis Eenheid`
@@ -43,3 +59,12 @@ closed only by the registered locator handler, avoiding competing close actions.
 After saving, `I store the reservation number` opens the `Planning` tab and waits
 for the `Nummer` input to contain digits. It reads the input value (not its text
 content) and stores it as an integer for the reservation table's number filter.
+
+## Vehicle creditor updates
+
+Scenario 05 records the edited vehicle's licence plate. `I save the vehicle and
+refresh Wagenpark` waits for the editor to close, refreshes the Wagenpark region,
+and waits for that vehicle's Standplaats to match the value selected in the editor.
+Only then does the final assertion compare it with the scenario's expected value.
+This replaces a fixed sleep and prevents an old matching value from passing the
+assertion before the newly selected creditor's location appears.

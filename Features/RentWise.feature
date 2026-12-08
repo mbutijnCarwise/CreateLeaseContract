@@ -1,8 +1,7 @@
-@cw2 @desktop
+@cw2 @rentWise
 Feature: RentWise rental agreement tablet signing
   As a RentWise user
-  I want to prepare a rental agreement for tablet signing and find it in DocWise
-  So that I can verify the signature and document ID
+  I want to be able to make use of the RentWise module
 
   Background:
     Given CW2 is started and logged in as user MARTIN in administration CW2
@@ -69,8 +68,26 @@ Feature: RentWise rental agreement tablet signing
     And I should see the table with all the categories
 
 
-  @rentWiseTabletSigning
-  Scenario: 05. Prepare a rental agreement for smartphone signing and verify it in DocWise (this scenario is based on 309220
+  Scenario: 05. Change a Vehicle in Wagenpark
+    Given I have navigated to Wagenpark in the sub menu of Verhuuractiviteiten
+    When I open Category A
+    And I rightclick on the first vehicle in Category A and select Wijzigen
+    And I click on dropdown Crediteur
+    And I select the Crediteur with Code Co2
+    And I save the vehicle and refresh Wagenpark
+    Then the updated crediteur should be visible in the row A under Standplaats as Consulting Schouten Experts
+    When I rightclick on the first vehicle in Category A and select Wijzigen
+    And I click on dropdown Crediteur
+    And I select the Crediteur with Code Co1009
+    And I save the vehicle and refresh Wagenpark
+    Then the updated crediteur should be visible in the row A under Standplaats as Consulting Jansen Partners Oudeweg 7 A 1222 AE Amersfoort
+
+
+  # As a RentWise user
+  # I want to prepare a rental agreement for tablet signing and find it in DocWise
+  # So that I can verify the signature and document ID
+  @rentWiseTabletSigning @desktop
+  Scenario: 06. Prepare a rental agreement for smartphone signing and verify it in DocWise (this scenario is based on 309220
     Given I have navigated to Overeenkomsten in the sub menu of Verhuuractiviteiten
     When I double-click the top digitally unsigned vehicle agreement
     #Then the selected rental agreement is shown

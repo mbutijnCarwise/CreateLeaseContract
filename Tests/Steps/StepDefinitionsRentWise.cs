@@ -14,6 +14,7 @@ public sealed class StepDefinitionsRentWise
     private Quotation _quotation = null!;
     private Reservation _reservation = null!;
     private string _huurder = "mbu_debiteur";
+    private string? _editedVehicleKenteken;
 
     public StepDefinitionsRentWise(ActivePage page)
     {
@@ -66,14 +67,6 @@ public sealed class StepDefinitionsRentWise
             }
         }
         await subMenuItem.ClickAsync();
-    }
-
-    [When("I click on button (.*)")]
-    public async Task ClickOnToevoegen(string buttonName)
-    {
-        // Use the visible button: hidden copies (e.g. on tabs that are open in the background) can come first.
-        await _page.GetByRole(AriaRole.Button, new() { Name = buttonName, Exact = true })
-            .Filter(new() { Visible = true }).First.ClickAsync();
     }
 
     [When("I click on tab (.*)")]
@@ -347,8 +340,8 @@ public sealed class StepDefinitionsRentWise
         {
             Has = _page.GetByRole(AriaRole.Columnheader, new() { Name = "Digitaal ondertekenen", Exact = true })
         });
-        int nummerIndex = await ColumnIndexAsync(grid, "Nummer");
-        int signedIndex = await ColumnIndexAsync(grid, "Digitaal ondertekenen");
+        int nummerIndex = await GridActions.ColumnIndexAsync(grid, "Nummer");
+        int signedIndex = await GridActions.ColumnIndexAsync(grid, "Digitaal ondertekenen");
 
         // The grid loads its rows asynchronously; wait until real data (an agreement number) is shown.
         ILocator nummerCells = grid.Locator($"tbody tr > td:nth-child({nummerIndex + 1})");
@@ -362,8 +355,8 @@ public sealed class StepDefinitionsRentWise
             if (await cells.CountAsync() <= signedIndex)
                 continue;
 
-            string nummer = (await cells.Nth(nummerIndex).InnerTextAsync()).Trim();
-            string signed = (await cells.Nth(signedIndex).InnerTextAsync()).Trim();
+            string nummer = await GridActions.CellTextAsync(row, "Nummer");
+            string signed = await GridActions.CellTextAsync(row, "Digitaal ondertekenen");
             if (nummer.Length == 0 || signed.Length != 0)
                 continue;
 
@@ -375,10 +368,75 @@ public sealed class StepDefinitionsRentWise
         Assert.Fail("No digitally unsigned agreement found in the loaded rows of Overeenkomsten.");
     }
 
-    private static async Task<int> ColumnIndexAsync(ILocator grid, string header)
+    [When("I open Category (.*)")]
+    public async Task OpenCategory(string category)
     {
-        ILocator columnHeader = grid.GetByRole(AriaRole.Columnheader, new() { Name = header, Exact = true }).First;
-        return await columnHeader.EvaluateAsync<int>("th => th.cellIndex");
+        ILocator categorieRow = _page.GetByRole(AriaRole.Row).Filter(new() { Has = _page.GetByText($"Categorie: {category}", new () {Exact = true }) });
+        await categorieRow.GetByRole(AriaRole.Button).ClickAsync();
+    }
+
+    [When("I click on dropdown (.*)")]
+    public async Task ClickOnDropdown(string dropdownName)
+    {
+        await _page.GetByLabel(dropdownName, new() { Exact = true }).ClickAsync();
+    }
+
+    [When("I select the Crediteur with Code (.*)")]
+    public async Task SelectCrediteurWithCode(string code)
+    {
+        ILocator filter = _page.GetByLabel("Filter Code", new() { Exact = true })
+            .Filter(new() { Visible = true });
+
+        await GridActions.FilterAsync(filter, code);
+
+        ILocator result = _page.GetByRole(AriaRole.Gridcell, new() { Name = code, Exact = true })
+            .Filter(new() { Visible = true });
+        await result.DblClickAsync();
+        await Assertions.Expect(filter).ToBeHiddenAsync();
+        await Assertions.Expect(_page.GetByLabel("Crediteur", new() { Exact = true }))
+            .ToHaveValueAsync(code);
+    }
+
+    [When("I rightclick on the first vehicle in Category (.*) and select Wijzigen")]
+    public async Task RightClickAndSelectWijzigen(string category)
+    {
+        ILocator firstRow = await FindUpdatedCrediteurRowAsync(category);
+        _editedVehicleKenteken = await GridActions.CellTextAsync(firstRow, "Kenteken");
+
+        await firstRow.ClickAsync(new() { Button = MouseButton.Right });
+        await _page.GetByRole(AriaRole.Menuitem, new() { Name = "Wijzigen", Exact = true }).ClickAsync();
+    }
+
+    [When("I save the vehicle and refresh Wagenpark")]
+    public async Task SaveVehicleAndRefresh()
+    {
+        Assert.That(_editedVehicleKenteken, Is.Not.Null.And.Not.Empty, "No vehicle has been opened for editing.");
+        await SaveVehicleAndRefreshAsync(_page, _editedVehicleKenteken!);
+    }
+
+    internal static async Task SaveVehicleAndRefreshAsync(IPage page, string kenteken)
+    {
+        ILocator editor = page.GetByRole(AriaRole.Tabpanel).Filter(new()
+        {
+            Has = page.GetByRole(AriaRole.Heading, new() { Name = $"Kenteken {kenteken}", Exact = true })
+        });
+        ILocator standplaats = editor.GetByLabel("Standplaats", new() { Exact = true });
+        await Assertions.Expect(standplaats).ToHaveValueAsync(new Regex(@"\S"));
+        string selectedStandplaats = await standplaats.InputValueAsync();
+
+        await editor.GetByRole(AriaRole.Button, new() { Name = "Opslaan en sluiten", Exact = true }).ClickAsync();
+        await Assertions.Expect(editor).ToBeHiddenAsync();
+
+        ILocator wagenpark = page.GetByRole(AriaRole.Region, new() { Name = "Wagenpark", Exact = true });
+        await wagenpark.GetByRole(AriaRole.Button, new() { Name = "Ververs gegevens", Exact = true }).ClickAsync();
+        ILocator row = wagenpark.GetByRole(AriaRole.Row).Filter(new()
+        {
+            Has = page.GetByRole(AriaRole.Gridcell, new() { Name = kenteken, Exact = true })
+        });
+        ILocator updatedStandplaats = await GridActions.CellAsync(row, "Standplaats");
+        // Synchronize on the selected value, not the assertion's expected value, which could still be stale.
+        await Assertions.Expect(updatedStandplaats).ToHaveTextAsync(selectedStandplaats);
+        TestContext.Out.WriteLine($"Saved and refreshed vehicle {kenteken}: Standplaats '{selectedStandplaats}'.");
     }
 
     [Then("the following items are shown in the sub menu:")]
@@ -410,20 +468,11 @@ public sealed class StepDefinitionsRentWise
     {
         ILocator row = await FindNewQuotationRowAsync();
 
-        async Task<string> CellOf(string header)
-        {
-            ILocator columnHeader = _page.GetByRole(AriaRole.Columnheader, new() { Name = header, Exact = true });
-            Assert.That(await columnHeader.CountAsync(), Is.EqualTo(1), $"Column {header} not found in the Offertes list.");
-            // The grid has helper columns, so map the header to the cell by its DOM position.
-            int cellIndex = await columnHeader.EvaluateAsync<int>("th => th.cellIndex");
-            return (await row.Locator("td").Nth(cellIndex).InnerTextAsync()).Trim();
-        }
-
-        string nummer = await CellOf("Nummer");
-        Categorie categorie = Enum.Parse<Categorie>(await CellOf("Categorie"), true);
-        string kenteken = await CellOf("Kenteken");
-        string huurder = await CellOf("Huurder");
-        string vertrek = await CellOf("Vertrek");
+        string nummer = await GridActions.CellTextAsync(row, "Nummer");
+        Categorie categorie = Enum.Parse<Categorie>(await GridActions.CellTextAsync(row, "Categorie"), true);
+        string kenteken = await GridActions.CellTextAsync(row, "Kenteken");
+        string huurder = await GridActions.CellTextAsync(row, "Huurder");
+        string vertrek = await GridActions.CellTextAsync(row, "Vertrek");
         TestContext.Out.WriteLine($"List row: {nummer} | {categorie} | {kenteken} | {huurder} | {vertrek}");
 
         Assert.Multiple(() =>
@@ -445,8 +494,8 @@ public sealed class StepDefinitionsRentWise
         Assert.That(await row.CountAsync(), Is.EqualTo(1), "The new reservation row is not visible in the table.");
 
         // Retrieve the data from the table after it was stored
-        string kenteken = await CellTextAsync(row, "Kenteken");
-        string categorie = await CellTextAsync(row, "Categorie");
+        string kenteken = await GridActions.CellTextAsync(row, "Kenteken");
+        string categorie = await GridActions.CellTextAsync(row, "Categorie");
 
         Assert.Multiple(() =>
         {
@@ -469,23 +518,25 @@ public sealed class StepDefinitionsRentWise
         }
     }
 
-    /// <summary>
-    /// Returns the text of the cell in <paramref name="row"/> under the column with header <paramref name="header"/>.
-    /// The column position is determined at run time, so reordered or added columns don't break the test.
-    /// </summary>
-    private static async Task<string> CellTextAsync(ILocator row, string header)
+    [Then("the updated crediteur should be visible in the row (.*) under (.*) as (.*)")]
+    public async Task TheUpdatedCrediteurShouldBeVisibleInTheTableUnder(string category, string columnName, string expectedCrediteur)
     {
-        ILocator grid = row.Locator("xpath=ancestor::dxbl-grid[1]");
-        ILocator columnHeader = grid.GetByRole(AriaRole.Columnheader, new() { Name = header, Exact = true });
-        // Exactly one header must match, otherwise we can't be sure which column is meant.
-        await Assertions.Expect(columnHeader).ToHaveCountAsync(1);
+        Assert.That(_editedVehicleKenteken, Is.Not.Null.And.Not.Empty, "No vehicle has been opened for editing.");
+        ILocator row = _page.GetByRole(AriaRole.Region, new() { Name = "Wagenpark", Exact = true })
+            .GetByRole(AriaRole.Row)
+            .Filter(new() { Has = _page.GetByRole(AriaRole.Gridcell, new() { Name = category, Exact = true }) })
+            .Filter(new() { Has = _page.GetByRole(AriaRole.Gridcell, new() { Name = _editedVehicleKenteken!, Exact = true }) });
+        ILocator standplaats = await GridActions.CellAsync(row, columnName);
+        await Assertions.Expect(standplaats).ToHaveTextAsync(expectedCrediteur);
+    }
 
-        // cellIndex counts every cell in the header row, including helper columns, so it matches the row's cells.
-        int cellIndex = await columnHeader.EvaluateAsync<int>("th => th.cellIndex");
-        string? text = await row.EvaluateAsync<string?>("(tr, i) => tr.cells[i]?.innerText ?? null", cellIndex);
-        Assert.That(text, Is.Not.Null, $"Row has no cell at position {cellIndex} for column '{header}'.");
-        TestContext.Out.WriteLine($"Column '{header}' is at position {cellIndex}: '{text!.Trim()}'");
-        return text.Trim();
+    public async Task<ILocator> FindUpdatedCrediteurRowAsync(string category)
+    {
+        return _page.GetByRole(AriaRole.Row)
+        .Filter(new()
+        {
+            Has = _page.GetByRole(AriaRole.Gridcell, new() { Name = category, Exact = true })
+        }).First;
     }
 
     /// <summary>Filters the Offertes grid on the number of the new quotation and returns its row.</summary>
@@ -495,8 +546,7 @@ public sealed class StepDefinitionsRentWise
         string nummer = _quotation.Nummer!.Value.ToString(CultureInfo.InvariantCulture);
 
         ILocator filter = _page.GetByLabel("Filter Nummer", new() { Exact = true });
-        await filter.FillAsync(nummer);
-        await filter.PressAsync("Enter");
+        await GridActions.FilterAsync(filter, nummer);
 
         ILocator row = _page.GetByRole(AriaRole.Row)
             .Filter(new() { Has = _page.GetByRole(AriaRole.Gridcell, new() { Name = nummer, Exact = true }) })
@@ -509,15 +559,12 @@ public sealed class StepDefinitionsRentWise
     {
         Assert.That(_reservation.Kenteken, Is.Not.Null, "The kenteken for this reservation was not read after the first save.");
         Assert.That(_reservation.Nummer, Is.Not.EqualTo(0), "The nummer for this reservation was not read after the first save.");
-        //string kenteken = _reservation.Kenteken;
 
         ILocator filter = _page.GetByLabel("Filter Nummer", new() { Exact = true });
-        await filter.FillAsync(_reservation.Nummer.ToString(CultureInfo.InvariantCulture));
-        await filter.PressAsync("Enter");
+        await GridActions.FilterAsync(filter, _reservation.Nummer.ToString(CultureInfo.InvariantCulture));
 
         ILocator row = _page.GetByRole(AriaRole.Row)
             .Filter(new() { Has = _page.GetByRole(AriaRole.Gridcell, new() { Name = _reservation.Nummer.ToString(CultureInfo.InvariantCulture), Exact = true }) });
-            //.Filter(new() { Has = _page.GetByRole(AriaRole.Gridcell, new() { Name = _reservation.Kenteken, Exact = true }) });
 
         await row.WaitForAsync(new() { State = WaitForSelectorState.Visible });
         return row;

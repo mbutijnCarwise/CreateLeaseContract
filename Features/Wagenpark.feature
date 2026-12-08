@@ -1,4 +1,4 @@
-@cw2
+@cw2 @wagenpark
 Feature: Wagenpark
   As lease contract manager
   I want to access the Wagenpark module
