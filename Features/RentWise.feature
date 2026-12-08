@@ -11,7 +11,8 @@ Feature: RentWise rental agreement tablet signing
     When I navigate to RentWise in the modules
     Then the window heading RentWise · Algemeen is shown
     When I open Verhuuractiviteiten in the main menu
-    Then the following items are shown in the sub menu:
+    Then the Verhuuractiviteiten menu contains:
+      | Menu item                |
       | Categorie                |
       | Vandaag                  |
       | Planning                 |

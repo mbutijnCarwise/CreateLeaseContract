@@ -1,48 +1,36 @@
-﻿using Microsoft.Playwright;
+using CW2.PlaywrightTests.Models;
+﻿using CW2.PlaywrightTests.PageActions;
+using CW2.PlaywrightTests.Support;
+using Microsoft.Playwright;
 using NUnit.Framework;
 using Reqnroll;
 using System.Globalization;
 using System.Text.RegularExpressions;
 
-namespace CreateLeaseContract.Tests.Steps;
+namespace CW2.PlaywrightTests.StepDefinitions;
 
 [Binding]
-public sealed class StepDefinitionsRentWise 
+public sealed class RentWiseSteps : StepDefinitionsBase
 {
-    protected readonly ActivePage _activePage;
-    private IPage _page => _activePage.Page;
     private Quotation _quotation = null!;
     private Reservation _reservation = null!;
     private string _huurder = "mbu_debiteur";
     private string? _editedVehicleKenteken;
 
-    public StepDefinitionsRentWise(ActivePage page)
+    public RentWiseSteps(ActivePage page) : base(page)
     {
-        _activePage = page;
     }
 
     [Given("I have navigated to (.*) in the sub menu of Verhuuractiviteiten")]
-    public async Task OpenOvereenkomstenInNavigation(string subItem)
+    public async Task NavigateToVerhuuractiviteitenSubMenu(string subItem)
     {
-        _activePage.Page = await _page.RunAndWaitForPopupAsync(() => _page.GetByRole(AriaRole.Link, new() { Name = "RentWise" }).ClickAsync());
-
-        // Tariff messages ("Tariefsoort" question, "Tarief: Geen geldig tarief gevonden") can pop up at unpredictable
-        // moments and block every further click. Playwright runs this handler before an action whenever one is visible.
-        Regex answer = new("^(Ja|Yes|OK)$");
-        ILocator tariefDialog = _page.Locator("dxbl-modal-dialog")
-            .Filter(new() { HasTextRegex = new Regex("tarief", RegexOptions.IgnoreCase) })
-            .Filter(new() { Has = _page.GetByRole(AriaRole.Button, new() { NameRegex = answer }) });
-        await _page.AddLocatorHandlerAsync(tariefDialog.First, async dialog =>
-        {
-            ILocator button = dialog.GetByRole(AriaRole.Button, new() { NameRegex = answer }).First;
-            TestContext.Out.WriteLine($"Answering {(await button.InnerTextAsync()).Trim()}: {(await dialog.InnerTextAsync()).Trim()}");
-            await button.ClickAsync();
-        }, new() { NoWaitAfter = true });
+        ActivePage.Page = await Page.RunAndWaitForPopupAsync(() => Page.GetByRole(AriaRole.Link, new() { Name = "RentWise" }).ClickAsync());
+        await TariffDialogs.RegisterHandlerAsync(Page);
 
         // Right after the RentWise tab opens, the server may not handle the menu click yet, so the click can be lost.
         // Click again until the sub menu item appears.
-        ILocator menuItem = _page.GetByRole(AriaRole.Navigation).GetByText("Verhuuractiviteiten", new() { Exact = true }).First;
-        ILocator subMenuItem = _page.GetByRole(AriaRole.Button, new() { Name = subItem, Exact = true }).First;
+        ILocator menuItem = Page.GetByRole(AriaRole.Navigation).GetByText("Verhuuractiviteiten", new() { Exact = true }).First;
+        ILocator subMenuItem = Page.GetByRole(AriaRole.Button, new() { Name = subItem, Exact = true }).First;
         const int maxAttempts = 5;
         for (int attempt = 1; ; attempt++)
         {
@@ -57,10 +45,10 @@ public sealed class StepDefinitionsRentWise
                 if (attempt == maxAttempts)
                 {
                     string screenshot = Path.Combine(TestContext.CurrentContext.WorkDirectory, $"navigation-stuck-{DateTime.Now:HHmmss}.png");
-                    await _page.ScreenshotAsync(new() { Path = screenshot, FullPage = true });
+                    await Page.ScreenshotAsync(new() { Path = screenshot, FullPage = true });
                     TestContext.AddTestAttachment(screenshot, "Page when the sub menu item did not appear");
                     TestContext.Out.WriteLine($"Screenshot: {screenshot}");
-                    TestContext.Out.WriteLine(await _page.Locator("body").AriaSnapshotAsync());
+                    TestContext.Out.WriteLine(await Page.Locator("body").AriaSnapshotAsync());
                     throw;
                 }
                 TestContext.Out.WriteLine($"Sub menu item '{subItem}' not shown after opening Verhuuractiviteiten (attempt {attempt}); trying again.");
@@ -69,29 +57,7 @@ public sealed class StepDefinitionsRentWise
         await subMenuItem.ClickAsync();
     }
 
-    [When("I click on tab (.*)")]
-    public async Task ClickOnTabHuurderDebiteur(string tabName)
-    {
-        await _page.GetByRole(AriaRole.Tab, new() { Name = tabName }).First.ClickAsync();
-    }
-
-    /// <summary>
-    /// Lets the registered tariff handler close a pending message before the next field is changed.
-    /// </summary>
-    private async Task CloseMessageDialogsAsync(int timeoutMs = 500)
-    {
-        ILocator dialog = _page.Locator("dxbl-modal-dialog")
-            .Filter(new() { HasTextRegex = new Regex("tarief", RegexOptions.IgnoreCase) }).First;
-        try
-        {
-            await dialog.WaitForAsync(new() { State = WaitForSelectorState.Visible, Timeout = timeoutMs });
-        }
-        catch (TimeoutException)
-        {
-            return;
-        }
-        await Assertions.Expect(dialog).ToBeHiddenAsync();
-    }
+    private Task CloseMessageDialogsAsync() => TariffDialogs.WaitUntilClosedAsync(Page);
 
     [When("I fill in these remaining quotation fields:")]
     public async Task FillInTheseFields(Table table)
@@ -129,13 +95,13 @@ public sealed class StepDefinitionsRentWise
 
         foreach ((string label, string value) in fields)
         {
-            ILocator field = _page.GetByLabel(label, new() { Exact = true });
+            ILocator field = Page.GetByLabel(label, new() { Exact = true });
             bool mayShowMessage = TariffFields.Contains(label);
             if (DropdownFields.Contains(label))
             {
                 // Soort and Eenheid exist for both Basis and Verlenging; the first one is Basis.
                 await field.First.ClickAsync();
-                await _page.GetByRole(AriaRole.Option, new() { Name = value, Exact = true }).ClickAsync();
+                await Page.GetByRole(AriaRole.Option, new() { Name = value, Exact = true }).ClickAsync();
                 await CloseMessageDialogsAsync();
             }
             else if (label.StartsWith("Datum/tijd"))
@@ -151,7 +117,7 @@ public sealed class StepDefinitionsRentWise
             }
         }
 
-        ILocator kentekenField = _page.GetByLabel("Kenteken", new() { Exact = true })
+        ILocator kentekenField = Page.GetByLabel("Kenteken", new() { Exact = true })
             .Filter(new() { Visible = true }).First;
         _quotation.Kenteken = await SelectFirstKentekenOptionAsync(kentekenField);
     }
@@ -169,7 +135,7 @@ public sealed class StepDefinitionsRentWise
 
         string? dropdownId = await field.GetAttributeAsync("aria-controls");
         Assert.That(dropdownId, Is.Not.Null.And.Not.Empty, "Kenteken must reference its dropdown.");
-        ILocator option = _page.Locator($"[id='{dropdownId}']")
+        ILocator option = Page.Locator($"[id='{dropdownId}']")
             .GetByRole(AriaRole.Option, new() { NameRegex = KentekenOptionPattern })
             .Filter(new() { Visible = true }).First;
         await option.WaitForAsync(new() { State = WaitForSelectorState.Visible });
@@ -193,12 +159,12 @@ public sealed class StepDefinitionsRentWise
 
         // The inputs have an aria-label that includes the section ("Basis Soort", "Verlenging Soort"),
         // which overrides the visible "Soort"/"Eenheid" label.
-        ILocator soort = _page.GetByLabel("Basis Soort", new() { Exact = true });
-        await SelectLookupValueAsync(_page, "Basis Soort", soortInput);
+        ILocator soort = Page.GetByLabel("Basis Soort", new() { Exact = true });
+        await RentWiseActions.SelectLookupValueAsync(Page, "Basis Soort", soortInput);
         await CloseMessageDialogsAsync();
 
-        ILocator eenheid = _page.GetByLabel("Basis Eenheid", new() { Exact = true });
-        string selectedEenheid = await SelectLookupValueAsync(_page, "Basis Eenheid");
+        ILocator eenheid = Page.GetByLabel("Basis Eenheid", new() { Exact = true });
+        string selectedEenheid = await RentWiseActions.SelectLookupValueAsync(Page, "Basis Eenheid");
         await CloseMessageDialogsAsync();
 
         await Assertions.Expect(soort).ToHaveValueAsync(soortInput);
@@ -207,40 +173,10 @@ public sealed class StepDefinitionsRentWise
         _reservation.Eenheid = selectedEenheid;
     }
 
-    internal static async Task<string> SelectLookupValueAsync(IPage page, string label, string? value = null)
-    {
-        ILocator field = page.GetByLabel(label, new() { Exact = true }).Filter(new() { Visible = true });
-        await field.FillAsync("");
-        ILocator button = field.Locator("xpath=ancestor::dxbl-input-editor[1]")
-            .GetByRole(AriaRole.Button, new() { Name = $"Zoeken {label}", Exact = true });
-        string? listId = await button.GetAttributeAsync("aria-controls");
-        Assert.That(listId, Is.Not.Null.And.Not.Empty, $"{label} must reference its lookup list.");
-        await button.ClickAsync();
-
-        ILocator list = page.Locator($"[id='{listId}']");
-        ILocator codeCell = value is not null
-            ? list.GetByRole(AriaRole.Gridcell, new() { Name = value, Exact = true })
-            : list.GetByRole(AriaRole.Row).Locator("td:first-child")
-                .Filter(new() { HasTextRegex = new Regex(@"^\s*(?!\?\s*$)\S+\s*$") }).First;
-        await Assertions.Expect(codeCell).ToBeVisibleAsync();
-        string selectedValue = (await codeCell.InnerTextAsync()).Trim();
-        string description = (await codeCell.Locator("xpath=ancestor::tr[1]")
-            .GetByRole(AriaRole.Gridcell).Nth(1).InnerTextAsync()).Trim();
-        await codeCell.DblClickAsync();
-        await list.WaitForAsync(new() { State = WaitForSelectorState.Hidden });
-        await Assertions.Expect(field).ToHaveValueAsync(selectedValue);
-
-        string? descriptionId = await field.GetAttributeAsync("aria-describedby");
-        Assert.That(descriptionId, Is.Not.Null.And.Not.Empty, $"{label} must reference its resolved description.");
-        await Assertions.Expect(page.Locator($"[id='{descriptionId}']")).ToHaveTextAsync(description);
-        TestContext.Out.WriteLine($"Resolved {label}: {selectedValue} ({description})");
-        return selectedValue;
-    }
-
     [When("I select the first vehicle")]
     public async Task SelectFirstVehicle()
     {
-        ILocator availableCars = _page.GetByRole(AriaRole.Region, new() { Name = "Beschikbare auto's", Exact = true });
+        ILocator availableCars = Page.GetByRole(AriaRole.Region, new() { Name = "Beschikbare auto's", Exact = true });
         ILocator firstVehicle = availableCars.GetByRole(AriaRole.Treegrid)
             .Locator("tbody tr[role='row'][data-visible-index]").First;
 
@@ -284,29 +220,11 @@ public sealed class StepDefinitionsRentWise
         _reservation = new Reservation("mbu_debiteur", categorie, kenteken, autoOmschrijving, brandstof);
     }
 
-    [When("I fill in the (.*) field with (.*)")]
-    public async Task FillInField(string field, string value)
-    {
-        // Some labels (e.g. Huurder) exist on several tabs; only the one on the opened tab is visible.
-        ILocator input = _page.GetByLabel(field, new() { Exact = true }).Filter(new() { Visible = true }).First;
-        await FillAndLeaveAsync(input, value, true);
-    }
-
     [When("I store the reservation number")]
     public async Task StoreReservationNumber()
     {
-        _reservation.Nummer = await ReadReservationNumberAsync(_page);
+        _reservation.Nummer = await RentWiseActions.ReadReservationNumberAsync(Page);
         TestContext.Out.WriteLine($"New reservation number: {_reservation.Nummer}");
-    }
-
-    internal static async Task<int> ReadReservationNumberAsync(IPage page)
-    {
-        await page.GetByRole(AriaRole.Tab, new() { Name = "Planning", Exact = true })
-            .Filter(new() { Visible = true }).ClickAsync();
-        ILocator nummer = page.GetByLabel("Nummer", new() { Exact = true })
-            .Filter(new() { Visible = true });
-        await Assertions.Expect(nummer).ToHaveValueAsync(new Regex(@"^[0-9]+$"));
-        return int.Parse(await nummer.InputValueAsync(), CultureInfo.InvariantCulture);
     }
 
     // Fields whose change makes the application determine the tariff again (PagePrijsberekeningWaarden),
@@ -315,13 +233,8 @@ public sealed class StepDefinitionsRentWise
 
     private static readonly HashSet<string> DropdownFields = ["Soort", "Eenheid"];
 
-    private async Task FillAndLeaveAsync(ILocator field, string value, bool mayShowMessage)
-    {
-        await field.FillAsync(value);
-        await field.PressAsync("Tab");
-        if (mayShowMessage)
-            await CloseMessageDialogsAsync();
-    }
+    private static Task FillAndLeaveAsync(ILocator field, string value, bool mayShowMessage) =>
+        TariffDialogs.FillAndLeaveAsync(field, value, mayShowMessage);
 
     private static ILocator TimeInputOf(ILocator dateField) =>
         dateField.Locator("xpath=../..").Locator("input").Nth(1);
@@ -336,9 +249,9 @@ public sealed class StepDefinitionsRentWise
     [When("I double-click the top digitally unsigned vehicle agreement")]
     public async Task DoubleClickTopUnsignedAgreement()
     {
-        ILocator grid = _page.Locator("dxbl-grid").Filter(new()
+        ILocator grid = Page.Locator("dxbl-grid").Filter(new()
         {
-            Has = _page.GetByRole(AriaRole.Columnheader, new() { Name = "Digitaal ondertekenen", Exact = true })
+            Has = Page.GetByRole(AriaRole.Columnheader, new() { Name = "Digitaal ondertekenen", Exact = true })
         });
         int nummerIndex = await GridActions.ColumnIndexAsync(grid, "Nummer");
         int signedIndex = await GridActions.ColumnIndexAsync(grid, "Digitaal ondertekenen");
@@ -371,29 +284,23 @@ public sealed class StepDefinitionsRentWise
     [When("I open Category (.*)")]
     public async Task OpenCategory(string category)
     {
-        ILocator categorieRow = _page.GetByRole(AriaRole.Row).Filter(new() { Has = _page.GetByText($"Categorie: {category}", new () {Exact = true }) });
+        ILocator categorieRow = Page.GetByRole(AriaRole.Row).Filter(new() { Has = Page.GetByText($"Categorie: {category}", new () {Exact = true }) });
         await categorieRow.GetByRole(AriaRole.Button).ClickAsync();
-    }
-
-    [When("I click on dropdown (.*)")]
-    public async Task ClickOnDropdown(string dropdownName)
-    {
-        await _page.GetByLabel(dropdownName, new() { Exact = true }).ClickAsync();
     }
 
     [When("I select the Crediteur with Code (.*)")]
     public async Task SelectCrediteurWithCode(string code)
     {
-        ILocator filter = _page.GetByLabel("Filter Code", new() { Exact = true })
+        ILocator filter = Page.GetByLabel("Filter Code", new() { Exact = true })
             .Filter(new() { Visible = true });
 
         await GridActions.FilterAsync(filter, code);
 
-        ILocator result = _page.GetByRole(AriaRole.Gridcell, new() { Name = code, Exact = true })
+        ILocator result = Page.GetByRole(AriaRole.Gridcell, new() { Name = code, Exact = true })
             .Filter(new() { Visible = true });
         await result.DblClickAsync();
         await Assertions.Expect(filter).ToBeHiddenAsync();
-        await Assertions.Expect(_page.GetByLabel("Crediteur", new() { Exact = true }))
+        await Assertions.Expect(Page.GetByLabel("Crediteur", new() { Exact = true }))
             .ToHaveValueAsync(code);
     }
 
@@ -404,58 +311,21 @@ public sealed class StepDefinitionsRentWise
         _editedVehicleKenteken = await GridActions.CellTextAsync(firstRow, "Kenteken");
 
         await firstRow.ClickAsync(new() { Button = MouseButton.Right });
-        await _page.GetByRole(AriaRole.Menuitem, new() { Name = "Wijzigen", Exact = true }).ClickAsync();
+        await Page.GetByRole(AriaRole.Menuitem, new() { Name = "Wijzigen", Exact = true }).ClickAsync();
     }
 
     [When("I save the vehicle and refresh Wagenpark")]
     public async Task SaveVehicleAndRefresh()
     {
         Assert.That(_editedVehicleKenteken, Is.Not.Null.And.Not.Empty, "No vehicle has been opened for editing.");
-        await SaveVehicleAndRefreshAsync(_page, _editedVehicleKenteken!);
-    }
-
-    internal static async Task SaveVehicleAndRefreshAsync(IPage page, string kenteken)
-    {
-        ILocator editor = page.GetByRole(AriaRole.Tabpanel).Filter(new()
-        {
-            Has = page.GetByRole(AriaRole.Heading, new() { Name = $"Kenteken {kenteken}", Exact = true })
-        });
-        ILocator standplaats = editor.GetByLabel("Standplaats", new() { Exact = true });
-        await Assertions.Expect(standplaats).ToHaveValueAsync(new Regex(@"\S"));
-        string selectedStandplaats = await standplaats.InputValueAsync();
-
-        await editor.GetByRole(AriaRole.Button, new() { Name = "Opslaan en sluiten", Exact = true }).ClickAsync();
-        await Assertions.Expect(editor).ToBeHiddenAsync();
-
-        ILocator wagenpark = page.GetByRole(AriaRole.Region, new() { Name = "Wagenpark", Exact = true });
-        await wagenpark.GetByRole(AriaRole.Button, new() { Name = "Ververs gegevens", Exact = true }).ClickAsync();
-        ILocator row = wagenpark.GetByRole(AriaRole.Row).Filter(new()
-        {
-            Has = page.GetByRole(AriaRole.Gridcell, new() { Name = kenteken, Exact = true })
-        });
-        ILocator updatedStandplaats = await GridActions.CellAsync(row, "Standplaats");
-        // Synchronize on the selected value, not the assertion's expected value, which could still be stale.
-        await Assertions.Expect(updatedStandplaats).ToHaveTextAsync(selectedStandplaats);
-        TestContext.Out.WriteLine($"Saved and refreshed vehicle {kenteken}: Standplaats '{selectedStandplaats}'.");
-    }
-
-    [Then("the following items are shown in the sub menu:")]
-    public async Task TheFollowingItemsAreShownInTheMainMenu(Table table)
-    {
-        ILocator menu = _page.GetByRole(AriaRole.Navigation, new() { Name = "Verhuuractiviteiten" });
-        foreach (var row in table.Rows)
-        {
-            string item = row[0];
-            await menu.GetByText(item, new() { Exact = true })
-                .WaitForAsync(new() { State = WaitForSelectorState.Visible });
-        }
+        await RentWiseActions.SaveVehicleAndRefreshAsync(Page, _editedVehicleKenteken!);
     }
 
     [Then("the new quotation has been given a number")]
     public async Task TheNewQuotationHasBeenGivenANumber()
     {
         // After the first Opslaan the tab is renamed from "Toevoegen offerte" to "Wijzigen offerte {nummer}".
-        ILocator title = _page.GetByRole(AriaRole.Heading, new() { NameRegex = new Regex(@"^Wijzigen offerte \d+$") });
+        ILocator title = Page.GetByRole(AriaRole.Heading, new() { NameRegex = new Regex(@"^Wijzigen offerte \d+$") });
         await title.WaitForAsync(new() { State = WaitForSelectorState.Visible });
 
         string text = (await title.InnerTextAsync()).Trim();
@@ -510,7 +380,7 @@ public sealed class StepDefinitionsRentWise
     {
         for (int i = 2; i <= 20; i++)
         {
-            ILocator cell = _page.Locator($"xpath=/html/body/div[1]/div/main/div/dxbl-drawer/div/div/div/dxbl-tabs/div/div[1]/div/div/section/div[1]/div/dxbl-grid/dxbl-virtual-scroll-viewer/div/table/tbody/tr[{i}]/td[2]");
+            ILocator cell = Page.Locator($"xpath=/html/body/div[1]/div/main/div/dxbl-drawer/div/div/div/dxbl-tabs/div/div[1]/div/div/section/div[1]/div/dxbl-grid/dxbl-virtual-scroll-viewer/div/table/tbody/tr[{i}]/td[2]");
             string categorie_label = await cell.InnerTextAsync();
             string[] categorie = categorie_label.Split([": "], StringSplitOptions.None);
             Assert.That(Array.Exists(Enum.GetNames<Categorie>(), name => string.Equals(name.Replace('_', ' '), categorie[1].Trim(),
@@ -522,20 +392,20 @@ public sealed class StepDefinitionsRentWise
     public async Task TheUpdatedCrediteurShouldBeVisibleInTheTableUnder(string category, string columnName, string expectedCrediteur)
     {
         Assert.That(_editedVehicleKenteken, Is.Not.Null.And.Not.Empty, "No vehicle has been opened for editing.");
-        ILocator row = _page.GetByRole(AriaRole.Region, new() { Name = "Wagenpark", Exact = true })
+        ILocator row = Page.GetByRole(AriaRole.Region, new() { Name = "Wagenpark", Exact = true })
             .GetByRole(AriaRole.Row)
-            .Filter(new() { Has = _page.GetByRole(AriaRole.Gridcell, new() { Name = category, Exact = true }) })
-            .Filter(new() { Has = _page.GetByRole(AriaRole.Gridcell, new() { Name = _editedVehicleKenteken!, Exact = true }) });
+            .Filter(new() { Has = Page.GetByRole(AriaRole.Gridcell, new() { Name = category, Exact = true }) })
+            .Filter(new() { Has = Page.GetByRole(AriaRole.Gridcell, new() { Name = _editedVehicleKenteken!, Exact = true }) });
         ILocator standplaats = await GridActions.CellAsync(row, columnName);
         await Assertions.Expect(standplaats).ToHaveTextAsync(expectedCrediteur);
     }
 
     public async Task<ILocator> FindUpdatedCrediteurRowAsync(string category)
     {
-        return _page.GetByRole(AriaRole.Row)
+        return Page.GetByRole(AriaRole.Row)
         .Filter(new()
         {
-            Has = _page.GetByRole(AriaRole.Gridcell, new() { Name = category, Exact = true })
+            Has = Page.GetByRole(AriaRole.Gridcell, new() { Name = category, Exact = true })
         }).First;
     }
 
@@ -545,12 +415,12 @@ public sealed class StepDefinitionsRentWise
         Assert.That(_quotation.Nummer, Is.Not.Null, "The quotation number was not read after the first save.");
         string nummer = _quotation.Nummer!.Value.ToString(CultureInfo.InvariantCulture);
 
-        ILocator filter = _page.GetByLabel("Filter Nummer", new() { Exact = true });
+        ILocator filter = Page.GetByLabel("Filter Nummer", new() { Exact = true });
         await GridActions.FilterAsync(filter, nummer);
 
-        ILocator row = _page.GetByRole(AriaRole.Row)
-            .Filter(new() { Has = _page.GetByRole(AriaRole.Gridcell, new() { Name = nummer, Exact = true }) })
-            .Filter(new() { Has = _page.GetByRole(AriaRole.Gridcell, new() { Name = _quotation.Kenteken, Exact = true }) });
+        ILocator row = Page.GetByRole(AriaRole.Row)
+            .Filter(new() { Has = Page.GetByRole(AriaRole.Gridcell, new() { Name = nummer, Exact = true }) })
+            .Filter(new() { Has = Page.GetByRole(AriaRole.Gridcell, new() { Name = _quotation.Kenteken, Exact = true }) });
         await row.WaitForAsync(new() { State = WaitForSelectorState.Visible });
         return row;
     }
@@ -560,11 +430,11 @@ public sealed class StepDefinitionsRentWise
         Assert.That(_reservation.Kenteken, Is.Not.Null, "The kenteken for this reservation was not read after the first save.");
         Assert.That(_reservation.Nummer, Is.Not.EqualTo(0), "The nummer for this reservation was not read after the first save.");
 
-        ILocator filter = _page.GetByLabel("Filter Nummer", new() { Exact = true });
+        ILocator filter = Page.GetByLabel("Filter Nummer", new() { Exact = true });
         await GridActions.FilterAsync(filter, _reservation.Nummer.ToString(CultureInfo.InvariantCulture));
 
-        ILocator row = _page.GetByRole(AriaRole.Row)
-            .Filter(new() { Has = _page.GetByRole(AriaRole.Gridcell, new() { Name = _reservation.Nummer.ToString(CultureInfo.InvariantCulture), Exact = true }) });
+        ILocator row = Page.GetByRole(AriaRole.Row)
+            .Filter(new() { Has = Page.GetByRole(AriaRole.Gridcell, new() { Name = _reservation.Nummer.ToString(CultureInfo.InvariantCulture), Exact = true }) });
 
         await row.WaitForAsync(new() { State = WaitForSelectorState.Visible });
         return row;

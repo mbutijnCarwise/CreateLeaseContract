@@ -1,7 +1,7 @@
 using Microsoft.Playwright;
 using NUnit.Framework;
 
-namespace CreateLeaseContract.Tests.Steps;
+namespace CW2.PlaywrightTests.PageActions;
 
 internal static class GridActions
 {

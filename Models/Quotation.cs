@@ -1,3 +1,5 @@
+namespace CW2.PlaywrightTests.Models;
+
 public class Quotation(string huurder, string datumOpvolging, string datumTijdVertrek, string datumTijdRetour, Categorie categorie, string kenteken, int teRijdenKilometers, decimal aanbetaling, decimal waarborg, string opmerking, string soort, string eenheid)
 {
     public string Huurder { get; set; } = huurder;

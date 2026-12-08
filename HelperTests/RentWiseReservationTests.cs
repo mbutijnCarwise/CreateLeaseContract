@@ -1,8 +1,8 @@
-using CreateLeaseContract.Tests.Steps;
+using CW2.PlaywrightTests.PageActions;
 using Microsoft.Playwright.NUnit;
 using NUnit.Framework;
 
-namespace CreateLeaseContract.Tests;
+namespace CW2.PlaywrightTests.HelperTests;
 
 public class RentWiseReservationTests : PageTest
 {
@@ -35,7 +35,7 @@ public class RentWiseReservationTests : PageTest
             }
             """, delayedNumber);
 
-        int nummer = await StepDefinitionsRentWise.ReadReservationNumberAsync(Page);
+        int nummer = await RentWiseActions.ReadReservationNumberAsync(Page);
 
         Assert.That(nummer, Is.EqualTo(554));
     }

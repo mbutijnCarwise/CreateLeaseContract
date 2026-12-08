@@ -1,9 +1,10 @@
-using CreateLeaseContract.Tests.Steps;
+using CW2.PlaywrightTests.StepDefinitions;
+using CW2.PlaywrightTests.Support;
 using Microsoft.Playwright;
 using Microsoft.Playwright.NUnit;
 using NUnit.Framework;
 
-namespace CreateLeaseContract.Tests;
+namespace CW2.PlaywrightTests.HelperTests;
 
 public class NavigationActionsTests : PageTest
 {
@@ -70,7 +71,7 @@ public class NavigationActionsTests : PageTest
     {
         await PrepareModuleAsync(activitiesExpanded, ignoreFirstToggle);
         var activePage = new ActivePage(Page);
-        var steps = new StepDefinitionsCommon(activePage);
+        var steps = new CommonSteps(activePage);
         await steps.NavigateInModules(moduleName);
 
         IPage modulePage = activePage.Page;
@@ -99,7 +100,7 @@ public class NavigationActionsTests : PageTest
     {
         await PrepareModuleAsync(activitiesExpanded, false);
         var activePage = new ActivePage(Page);
-        var steps = new StepDefinitionsCommon(activePage);
+        var steps = new CommonSteps(activePage);
         await steps.NavigateInModules("LeaseWise");
 
         ILocator algemeen = activePage.Page.GetByRole(AriaRole.Treeitem, new() { Name = "Algemeen", Exact = true });

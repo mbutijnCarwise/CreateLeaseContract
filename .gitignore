@@ -483,3 +483,6 @@ $RECYCLE.BIN/
 allure-results/
 allure-report/
 *.feature.cs
+
+# Playwright MCP browser snapshots and logs
+.playwright-mcp/

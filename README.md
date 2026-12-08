@@ -1,20 +1,24 @@
-# CreateLeaseContract
+# CW2.PlaywrightTests
 
-Preparation project for automating CarWise (CW2) lease contract and RentWise flows with Reqnroll, NUnit and Playwright.
-
-The CarWise software is currently a Windows desktop application (CW2) without a URL, so the scenarios cannot run with Playwright yet. This project is set up for when a web version becomes available.
+Automated tests for the CarWise (CW2) web modules with Reqnroll, NUnit and Playwright.
 
 ## Contents
 
-- `Features/Cw2LeaseContract.feature`: lease quotation → contract → order → register car as delivered, up to action "Definitieve auto inzetten/Investering boeken". Recorded from a manual run in CW2. Tagged `@ignore` until step definitions exist.
-- `Features/Cw2RentWiseDigitalSigning.feature`: RentWise rental agreement → tablet signing → verify the signed document in DocWise. Recorded from a manual CW2 flow. Tagged `@ignore` until step definitions exist.
-- `Tests/PlaywrightHooks.cs`: starts and stops a Chromium browser per scenario and registers the `IPage` for step definitions.
-- `Tests/Steps/`: place step definitions here.
+- `Features/`: one feature file per CW2 module (AccountWise, Bedrijfsparameters, Beheer, CRM, LeaseWise, RentWise, Wagenpark).
+- `StepDefinitions/`: one step class per module (`<Module>Steps`), plus `CommonSteps` for steps that are not specific to one module.
+  Reqnroll steps are global: a step in any class can be used in every feature, so module-specific steps need module-specific wording.
+  All step classes derive from `StepDefinitionsBase` and use its `Page`, which follows the active browser tab (`ActivePage`).
+- `PageActions/`: reusable Playwright helpers without steps (`GridActions`, `NavigationActions`, `TariffDialogs`, `RentWiseActions`).
+- `Models/`: data recorded during a scenario (quotation, reservation, and their enums).
+- `Support/`: `PlaywrightHooks` starts and stops a Chromium browser per scenario and registers the `ActivePage`.
+- `HelperTests/`: fast NUnit tests of the page actions against fake HTML; they do not need a running CW2.
 
-## Build
+## Build and test
 
 ```powershell
 dotnet build
+dotnet test                                                # all tests (CW2 must be running on https://localhost:7095)
+dotnet test --filter "FullyQualifiedName~HelperTests"      # only the helper tests, no CW2 needed
 ```
 
 ## Module navigation

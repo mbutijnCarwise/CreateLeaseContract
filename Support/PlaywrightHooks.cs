@@ -2,7 +2,7 @@ using Microsoft.Playwright;
 using Reqnroll;
 using Reqnroll.BoDi;
 
-namespace CreateLeaseContract.Tests;
+namespace CW2.PlaywrightTests.Support;
 
 [Binding]
 public sealed class PlaywrightHooks

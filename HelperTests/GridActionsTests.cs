@@ -1,9 +1,9 @@
-using CreateLeaseContract.Tests.Steps;
+using CW2.PlaywrightTests.PageActions;
 using Microsoft.Playwright;
 using Microsoft.Playwright.NUnit;
 using NUnit.Framework;
 
-namespace CreateLeaseContract.Tests;
+namespace CW2.PlaywrightTests.HelperTests;
 
 public class GridActionsTests : PageTest
 {

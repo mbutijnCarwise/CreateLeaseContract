@@ -1,9 +1,9 @@
-using CreateLeaseContract.Tests.Steps;
+using CW2.PlaywrightTests.PageActions;
 using Microsoft.Playwright;
 using Microsoft.Playwright.NUnit;
 using NUnit.Framework;
 
-namespace CreateLeaseContract.Tests;
+namespace CW2.PlaywrightTests.HelperTests;
 
 public class RentWiseLookupTests : PageTest
 {
@@ -67,9 +67,9 @@ public class RentWiseLookupTests : PageTest
     public async Task ResolvingSoortFinishesBeforeSelectingEenheid(string initialDescription)
     {
         await PrepareLookupAsync(initialDescription);
-        await StepDefinitionsRentWise.SelectLookupValueAsync(Page, "Basis Soort", "SL");
+        await RentWiseActions.SelectLookupValueAsync(Page, "Basis Soort", "SL");
         await Expect(Page.GetByLabel("Basis Eenheid", new() { Exact = true })).ToHaveValueAsync("DAG");
-        await StepDefinitionsRentWise.SelectLookupValueAsync(Page, "Basis Eenheid", "MAAND20");
+        await RentWiseActions.SelectLookupValueAsync(Page, "Basis Eenheid", "MAAND20");
         await Expect(Page.GetByLabel("Basis Eenheid", new() { Exact = true })).ToHaveValueAsync("MAAND20");
         await Expect(Page.Locator("#eenheid-description")).ToHaveTextAsync("Maand");
     }
@@ -79,9 +79,9 @@ public class RentWiseLookupTests : PageTest
     {
         await PrepareLookupAsync("");
         await Page.Locator("#eenheid-list tr[data-choice] td").First.EvaluateAsync("el => el.textContent = 'MAAND30'");
-        await StepDefinitionsRentWise.SelectLookupValueAsync(Page, "Basis Soort", "SL");
+        await RentWiseActions.SelectLookupValueAsync(Page, "Basis Soort", "SL");
 
-        string selected = await StepDefinitionsRentWise.SelectLookupValueAsync(Page, "Basis Eenheid");
+        string selected = await RentWiseActions.SelectLookupValueAsync(Page, "Basis Eenheid");
 
         Assert.That(selected, Is.EqualTo("MAAND30"));
         await Expect(Page.GetByLabel("Basis Eenheid", new() { Exact = true })).ToHaveValueAsync(selected);

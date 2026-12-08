@@ -13,7 +13,7 @@ Feature: AccountWise
     
   Scenario: 02. Verify AccountWise Debiteuren
     Given I have navigated to Debiteuren in the main menu of AccountWise
-    Then I should see the following items are in the Debiteuren sub menu of AccountWise
+    Then the Debiteuren menu contains:
       | Menu item                 |
       | Startpagina               |
       | Autorisatie debiteuren    |
@@ -29,7 +29,7 @@ Feature: AccountWise
 
   Scenario: 03. Verify AccountWise Crediteuren
     Given I have navigated to Crediteuren in the main menu of AccountWise
-    Then I should see the following items are in the Crediteuren sub menu of AccountWise
+    Then the Crediteuren menu contains:
       | Menu item               |
       | Startpagina             |
       | Crediteuren             |
@@ -39,7 +39,7 @@ Feature: AccountWise
 
   Scenario: 04. Verify AccountWise Activiteiten
     Given I have navigated to Activiteiten in the main menu of AccountWise
-    Then I should see the following items are in the Activiteiten sub menu of AccountWise
+    Then the Activiteiten menu contains:
       | Menu item                            |
       | Startpagina                          |
       | Factuur registraties                 |

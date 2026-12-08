@@ -1,3 +1,5 @@
+namespace CW2.PlaywrightTests.Models;
+
 public class Reservation(string huurder, Categorie categorie, string kenteken, string autoOmschrijving, Brandstof brandstof)
 {
     public string Huurder { get; set; } = huurder;

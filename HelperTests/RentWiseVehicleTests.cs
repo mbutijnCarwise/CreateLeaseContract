@@ -1,9 +1,9 @@
-using CreateLeaseContract.Tests.Steps;
+using CW2.PlaywrightTests.PageActions;
 using Microsoft.Playwright;
 using Microsoft.Playwright.NUnit;
 using NUnit.Framework;
 
-namespace CreateLeaseContract.Tests;
+namespace CW2.PlaywrightTests.HelperTests;
 
 public class RentWiseVehicleTests : PageTest
 {
@@ -43,7 +43,7 @@ public class RentWiseVehicleTests : PageTest
             }
             """, selectedLocation);
 
-        await StepDefinitionsRentWise.SaveVehicleAndRefreshAsync(Page, "TEST-01");
+        await RentWiseActions.SaveVehicleAndRefreshAsync(Page, "TEST-01");
 
         await Expect(Page.Locator("#editor")).ToHaveCountAsync(0);
         Assert.That(await Page.Locator("#location").InnerTextAsync(), Is.EqualTo(selectedLocation),
