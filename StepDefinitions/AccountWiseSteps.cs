@@ -11,7 +11,7 @@ public sealed class AccountWiseSteps : StepDefinitionsBase
     {
     }
 
-    [Given("I have navigated to (.*) in the main menu of AccountWise")]
+    [Given(@"^I have navigated to (.*) in the main menu of AccountWise$")]
     public async Task NavigateToAccountWiseMenu(string module)
     {
         ILocator accountWise = Page.GetByRole(AriaRole.Link, new() { Name = "AccountWise" });

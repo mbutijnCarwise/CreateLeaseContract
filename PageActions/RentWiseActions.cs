@@ -61,7 +61,7 @@ internal static class RentWiseActions
         await editor.GetByRole(AriaRole.Button, new() { Name = "Opslaan en sluiten", Exact = true }).ClickAsync();
         await Assertions.Expect(editor).ToBeHiddenAsync();
 
-        ILocator wagenpark = page.GetByRole(AriaRole.Region, new() { Name = "Wagenpark", Exact = true });
+        ILocator wagenpark = page.GetByRole(AriaRole.Tabpanel, new() { Name = "Wagenpark", Exact = true });
         await wagenpark.GetByRole(AriaRole.Button, new() { Name = "Ververs gegevens", Exact = true }).ClickAsync();
         ILocator row = wagenpark.GetByRole(AriaRole.Row).Filter(new()
         {

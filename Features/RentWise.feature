@@ -58,13 +58,13 @@ Feature: RentWise rental agreement tablet signing
     And I click on button Nee
     And I store the reservation number
     And I click on button Opslaan en sluiten
-    And I click on button Reserveringen
+    And I click on tab Reserveringen
     Then this new reservation should be visible in the table
     
 
   Scenario: 04. Navigate in Wagenpark
     Given I have navigated to Wagenpark in the sub menu of Verhuuractiviteiten
-    When I click on button Wagenpark
+    When I click on tab Wagenpark
     Then the label Wagenpark is present
     And I should see the table with all the categories
 

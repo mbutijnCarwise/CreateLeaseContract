@@ -1,0 +1,8 @@
+{
+  "recommendations": [
+    "cucumberopen.cucumber-official"
+  ],
+  "unwantedRecommendations": [
+    "nikhilgn.req-n-roll-highlighter"
+  ]
+}

@@ -21,7 +21,7 @@ public sealed class RentWiseSteps : StepDefinitionsBase
     {
     }
 
-    [Given("I have navigated to (.*) in the sub menu of Verhuuractiviteiten")]
+    [Given(@"^I have navigated to (.*) in the sub menu of Verhuuractiviteiten$")]
     public async Task NavigateToVerhuuractiviteitenSubMenu(string subItem)
     {
         ActivePage.Page = await Page.RunAndWaitForPopupAsync(() => Page.GetByRole(AriaRole.Link, new() { Name = "RentWise" }).ClickAsync());
@@ -30,7 +30,7 @@ public sealed class RentWiseSteps : StepDefinitionsBase
         // Right after the RentWise tab opens, the server may not handle the menu click yet, so the click can be lost.
         // Click again until the sub menu item appears.
         ILocator menuItem = Page.GetByRole(AriaRole.Navigation).GetByText("Verhuuractiviteiten", new() { Exact = true }).First;
-        ILocator subMenuItem = Page.GetByRole(AriaRole.Button, new() { Name = subItem, Exact = true }).First;
+        ILocator subMenuItem = Page.GetByRole(AriaRole.Tab, new() { Name = subItem, Exact = true }).First;
         const int maxAttempts = 5;
         for (int attempt = 1; ; attempt++)
         {
@@ -59,7 +59,7 @@ public sealed class RentWiseSteps : StepDefinitionsBase
 
     private Task CloseMessageDialogsAsync() => TariffDialogs.WaitUntilClosedAsync(Page);
 
-    [When("I fill in these remaining quotation fields:")]
+    [When(@"^I fill in these remaining quotation fields:$")]
     public async Task FillInTheseFields(Table table)
     {
         Assert.That(table.Rows, Has.Count.EqualTo(1), "Expected one quotation data row.");
@@ -151,7 +151,7 @@ public sealed class RentWiseSteps : StepDefinitionsBase
     private static readonly Regex KentekenOptionPattern = new(
         @"^(?=[A-Z0-9-]*[A-Z])(?=[A-Z0-9-]*[0-9])[A-Z0-9]+(?:-[A-Z0-9]+)+$");
 
-    [When("I fill in Soort: (.*) and Eenheid: (.*) in the Voorwaarden tab")]
+    [When(@"^I fill in Soort: (.*) and Eenheid: (.*) in the Voorwaarden tab$")]
     public async Task FillInSoortInVoorwaardenTab(string soortInput, string eenheidInput)
     {
         //Assert.That(table.Rows, Has.Count.EqualTo(1), "Expected one Voorwaarden data row.");
@@ -173,10 +173,10 @@ public sealed class RentWiseSteps : StepDefinitionsBase
         _reservation.Eenheid = selectedEenheid;
     }
 
-    [When("I select the first vehicle")]
+    [When(@"^I select the first vehicle$")]
     public async Task SelectFirstVehicle()
     {
-        ILocator availableCars = Page.GetByRole(AriaRole.Region, new() { Name = "Beschikbare auto's", Exact = true });
+        ILocator availableCars = Page.GetByRole(AriaRole.Tabpanel, new() { Name = "Beschikbare auto's", Exact = true });
         ILocator firstVehicle = availableCars.GetByRole(AriaRole.Treegrid)
             .Locator("tbody tr[role='row'][data-visible-index]").First;
 
@@ -220,7 +220,7 @@ public sealed class RentWiseSteps : StepDefinitionsBase
         _reservation = new Reservation("mbu_debiteur", categorie, kenteken, autoOmschrijving, brandstof);
     }
 
-    [When("I store the reservation number")]
+    [When(@"^I store the reservation number$")]
     public async Task StoreReservationNumber()
     {
         _reservation.Nummer = await RentWiseActions.ReadReservationNumberAsync(Page);
@@ -246,7 +246,7 @@ public sealed class RentWiseSteps : StepDefinitionsBase
         return (parts[0], parts[1]);
     }
 
-    [When("I double-click the top digitally unsigned vehicle agreement")]
+    [When(@"^I double-click the top digitally unsigned vehicle agreement$")]
     public async Task DoubleClickTopUnsignedAgreement()
     {
         ILocator grid = Page.Locator("dxbl-grid").Filter(new()
@@ -281,14 +281,14 @@ public sealed class RentWiseSteps : StepDefinitionsBase
         Assert.Fail("No digitally unsigned agreement found in the loaded rows of Overeenkomsten.");
     }
 
-    [When("I open Category (.*)")]
+    [When(@"^I open Category (.*)$")]
     public async Task OpenCategory(string category)
     {
         ILocator categorieRow = Page.GetByRole(AriaRole.Row).Filter(new() { Has = Page.GetByText($"Categorie: {category}", new () {Exact = true }) });
         await categorieRow.GetByRole(AriaRole.Button).ClickAsync();
     }
 
-    [When("I select the Crediteur with Code (.*)")]
+    [When(@"^I select the Crediteur with Code (.*)$")]
     public async Task SelectCrediteurWithCode(string code)
     {
         ILocator filter = Page.GetByLabel("Filter Code", new() { Exact = true })
@@ -304,7 +304,7 @@ public sealed class RentWiseSteps : StepDefinitionsBase
             .ToHaveValueAsync(code);
     }
 
-    [When("I rightclick on the first vehicle in Category (.*) and select Wijzigen")]
+    [When(@"^I rightclick on the first vehicle in Category (.*) and select Wijzigen$")]
     public async Task RightClickAndSelectWijzigen(string category)
     {
         ILocator firstRow = await FindUpdatedCrediteurRowAsync(category);
@@ -314,14 +314,14 @@ public sealed class RentWiseSteps : StepDefinitionsBase
         await Page.GetByRole(AriaRole.Menuitem, new() { Name = "Wijzigen", Exact = true }).ClickAsync();
     }
 
-    [When("I save the vehicle and refresh Wagenpark")]
+    [When(@"^I save the vehicle and refresh Wagenpark$")]
     public async Task SaveVehicleAndRefresh()
     {
         Assert.That(_editedVehicleKenteken, Is.Not.Null.And.Not.Empty, "No vehicle has been opened for editing.");
         await RentWiseActions.SaveVehicleAndRefreshAsync(Page, _editedVehicleKenteken!);
     }
 
-    [Then("the new quotation has been given a number")]
+    [Then(@"^the new quotation has been given a number$")]
     public async Task TheNewQuotationHasBeenGivenANumber()
     {
         // After the first Opslaan the tab is renamed from "Toevoegen offerte" to "Wijzigen offerte {nummer}".
@@ -333,7 +333,7 @@ public sealed class RentWiseSteps : StepDefinitionsBase
         TestContext.Out.WriteLine($"New quotation number: {_quotation.Nummer}");
     }
 
-    [Then("the new added quotation is present")]
+    [Then(@"^the new added quotation is present$")]
     public async Task TheNewAddedQuotationIsPresent()
     {
         ILocator row = await FindNewQuotationRowAsync();
@@ -357,7 +357,7 @@ public sealed class RentWiseSteps : StepDefinitionsBase
         });
     }
 
-    [Then("this new reservation should be visible in the table")]
+    [Then(@"^this new reservation should be visible in the table$")]
     public async Task NewReservationShouldBeVisibleInTheTable()
     {
         ILocator row = await FindNewReservationRowAsync();
@@ -375,24 +375,30 @@ public sealed class RentWiseSteps : StepDefinitionsBase
         });
     }
 
-    [Then("I should see the table with all the categories")]
+    [Then(@"^I should see the table with all the categories$")]
     public async Task ThenIShouldSeeTheTableWithAllTheCategories()
     {
-        for (int i = 2; i <= 20; i++)
+        // The grid is grouped by category; each group row shows "Categorie: <code>".
+        ILocator categoryCells = Page.GetByRole(AriaRole.Tabpanel, new() { Name = "Wagenpark", Exact = true })
+            .Locator("dxbl-grid tbody tr > td")
+            .Filter(new() { HasTextRegex = new Regex(@"^\s*Categorie: ") });
+        await Assertions.Expect(categoryCells.First).ToBeVisibleAsync();
+
+        IReadOnlyList<string> labels = await categoryCells.AllInnerTextsAsync();
+        Assert.That(labels, Is.Not.Empty, "No category rows found in Wagenpark.");
+        foreach (string label in labels)
         {
-            ILocator cell = Page.Locator($"xpath=/html/body/div[1]/div/main/div/dxbl-drawer/div/div/div/dxbl-tabs/div/div[1]/div/div/section/div[1]/div/dxbl-grid/dxbl-virtual-scroll-viewer/div/table/tbody/tr[{i}]/td[2]");
-            string categorie_label = await cell.InnerTextAsync();
-            string[] categorie = categorie_label.Split([": "], StringSplitOptions.None);
-            Assert.That(Array.Exists(Enum.GetNames<Categorie>(), name => string.Equals(name.Replace('_', ' '), categorie[1].Trim(),
-                StringComparison.OrdinalIgnoreCase)), Is.True, $"Unknown category in row {i}: '{categorie_label}'");
+            string categorie = label.Trim()["Categorie: ".Length..].Trim();
+            Assert.That(Array.Exists(Enum.GetNames<Categorie>(), name => string.Equals(name.Replace('_', ' '), categorie,
+                StringComparison.OrdinalIgnoreCase)), Is.True, $"Unknown category: '{label.Trim()}'");
         }
     }
 
-    [Then("the updated crediteur should be visible in the row (.*) under (.*) as (.*)")]
+    [Then(@"^the updated crediteur should be visible in the row (.*) under (.*) as (.*)$")]
     public async Task TheUpdatedCrediteurShouldBeVisibleInTheTableUnder(string category, string columnName, string expectedCrediteur)
     {
         Assert.That(_editedVehicleKenteken, Is.Not.Null.And.Not.Empty, "No vehicle has been opened for editing.");
-        ILocator row = Page.GetByRole(AriaRole.Region, new() { Name = "Wagenpark", Exact = true })
+        ILocator row = Page.GetByRole(AriaRole.Tabpanel, new() { Name = "Wagenpark", Exact = true })
             .GetByRole(AriaRole.Row)
             .Filter(new() { Has = Page.GetByRole(AriaRole.Gridcell, new() { Name = category, Exact = true }) })
             .Filter(new() { Has = Page.GetByRole(AriaRole.Gridcell, new() { Name = _editedVehicleKenteken!, Exact = true }) });

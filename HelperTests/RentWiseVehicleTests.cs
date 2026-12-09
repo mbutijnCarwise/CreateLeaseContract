@@ -21,7 +21,7 @@ public class RentWiseVehicleTests : PageTest
               }, 150)">Opslaan en sluiten</button>
             </section>
             <button onclick="throw new Error('Wrong refresh button')">Ververs gegevens</button>
-            <section role="region" aria-label="Wagenpark" id="fleet" hidden>
+            <section role="tabpanel" aria-label="Wagenpark" id="fleet" hidden>
               <button onclick="setTimeout(() => {
                 document.getElementById('location').textContent = selectedLocation;
               }, 200)">Ververs gegevens</button>
