@@ -62,14 +62,24 @@ Feature: RentWise rental agreement tablet signing
     Then this new reservation should be visible in the table
     
 
-  Scenario: 04. Navigate in Wagenpark
+  Scenario: 04. Copy a reservation
+    Given I have navigated to Reserveringen in the sub menu of Verhuuractiviteiten
+    Then the label Reserveringen is present
+    When I sort the table based on Nummer in descending order
+    And I select the first reservation
+    And I click on button Kopieren reservering
+    #not yet available
+    #Then the copied reservation should be visible in the table with a reservation Nummer that is increased by one
+
+
+  Scenario: 05. Navigate in Wagenpark
     Given I have navigated to Wagenpark in the sub menu of Verhuuractiviteiten
     When I click on tab Wagenpark
     Then the label Wagenpark is present
     And I should see the table with all the categories
 
 
-  Scenario: 05. Change a Vehicle in Wagenpark
+  Scenario: 06. Change a Vehicle in Wagenpark
     Given I have navigated to Wagenpark in the sub menu of Verhuuractiviteiten
     When I open Category A
     And I rightclick on the first vehicle in Category A and select Wijzigen
@@ -84,11 +94,25 @@ Feature: RentWise rental agreement tablet signing
     Then the updated crediteur should be visible in the row A under Standplaats as Consulting Jansen Partners Oudeweg 7 A 1222 AE Amersfoort
 
 
+  Scenario: 07. Create and delete a new Verhuurtariefsoort
+    Given I have navigated to Verhuurtariefsoorten in the sub menu of Algemeen
+    When I click on link Nieuw
+    Then the label Nieuwe verhuurtariefsoort is present
+    When I fill in the Code field with verhuurtariefSoortTest
+    And I fill in the Omschrijving field with Testomschrijving
+    And I click on button Opslaan en sluiten
+    And I click on button Ververs gegevens
+    Then the new verhuurtariefsoort with code VERHUURTARIEFSO and description Testomschrijving should be visible in the table
+    When I delete the new verhuurtariefsoort with code VERHUURTARIEFSO
+    And I click on button Ververs gegevens
+    Then I no longer see the new verhuurtariefsoort with code VERHUURTARIEFSO in the table
+
+
   # As a RentWise user
   # I want to prepare a rental agreement for tablet signing and find it in DocWise
   # So that I can verify the signature and document ID
   @rentWiseTabletSigning @desktop
-  Scenario: 06. Prepare a rental agreement for smartphone signing and verify it in DocWise (this scenario is based on 309220
+  Scenario: 08. Prepare a rental agreement for smartphone signing and verify it in DocWise (this scenario is based on 309220
     Given I have navigated to Overeenkomsten in the sub menu of Verhuuractiviteiten
     When I double-click the top digitally unsigned vehicle agreement
     #Then the selected rental agreement is shown

@@ -14,6 +14,7 @@ public sealed class RentWiseSteps : StepDefinitionsBase
 {
     private Quotation _quotation = null!;
     private Reservation _reservation = null!;
+    private (int Nummer, string Kenteken, string Categorie, string CategorieOmschrijving)? _sourceReservation;
     private string _huurder = "mbu_debiteur";
     private string? _editedVehicleKenteken;
 
@@ -24,8 +25,7 @@ public sealed class RentWiseSteps : StepDefinitionsBase
     [Given(@"^I have navigated to (.*) in the sub menu of Verhuuractiviteiten$")]
     public async Task NavigateToVerhuuractiviteitenSubMenu(string subItem)
     {
-        ActivePage.Page = await Page.RunAndWaitForPopupAsync(() => Page.GetByRole(AriaRole.Link, new() { Name = "RentWise" }).ClickAsync());
-        await TariffDialogs.RegisterHandlerAsync(Page);
+        await NavigateToRentWise();
 
         // Right after the RentWise tab opens, the server may not handle the menu click yet, so the click can be lost.
         // Click again until the sub menu item appears.
@@ -55,6 +55,31 @@ public sealed class RentWiseSteps : StepDefinitionsBase
             }
         }
         await subMenuItem.ClickAsync();
+    }
+
+    [Given(@"^I have navigated to (.*) in the sub menu of Algemeen$")]
+    public async Task NavigateToAlgemeenSubMenu(string subItem)
+    {
+        await NavigateToRentWise();
+
+        ILocator menuItem = Page.GetByRole(AriaRole.Navigation).GetByText("Algemeen", new() { Exact = true }).First;
+        await menuItem.ClickAsync();
+
+        ILocator subMenuItem = Page.GetByRole(AriaRole.Link, new() { Name = subItem, Exact = true }).First;
+        await subMenuItem.ClickAsync();
+
+        //ILocator header = Page.GetByTitle(subItem, new() { Exact = true });
+        ILocator header = Page.Locator("h1:visible").First;
+        //Assert.That(await header.IsVisibleAsync(), Is.True, $"Header for sub menu item '{subItem}' should be visible after navigation.");
+        //Assert.That(await header.InnerTextAsync(), Is.EqualTo(subItem), $"Header text for sub menu item '{subItem}' should match the sub item name.");
+
+        await Assertions.Expect(header).ToContainTextAsync(subItem.Trim());
+    }
+
+    private async Task NavigateToRentWise()
+    {
+        ActivePage.Page = await Page.RunAndWaitForPopupAsync(() => Page.GetByRole(AriaRole.Link, new() { Name = "RentWise" }).ClickAsync());
+        await TariffDialogs.RegisterHandlerAsync(Page);
     }
 
     private Task CloseMessageDialogsAsync() => TariffDialogs.WaitUntilClosedAsync(Page);
@@ -177,8 +202,7 @@ public sealed class RentWiseSteps : StepDefinitionsBase
     public async Task SelectFirstVehicle()
     {
         ILocator availableCars = Page.GetByRole(AriaRole.Tabpanel, new() { Name = "Beschikbare auto's", Exact = true });
-        ILocator firstVehicle = availableCars.GetByRole(AriaRole.Treegrid)
-            .Locator("tbody tr[role='row'][data-visible-index]").First;
+        ILocator firstVehicle = availableCars.GetByRole(AriaRole.Treegrid).Locator("tbody tr[role='row'][data-visible-index]").First;
 
         ILocator nieuweReservering = availableCars.GetByRole(AriaRole.Button, new() { Name = "Nieuwe reservering", Exact = true });
 
@@ -207,13 +231,13 @@ public sealed class RentWiseSteps : StepDefinitionsBase
         }
 
         string categorieText = await VehicleValueAsync("categorieId");
-        if (!Enum.TryParse(categorieText, ignoreCase: true, out Categorie categorie)
-            || !string.Equals(categorie.ToString(), categorieText, StringComparison.OrdinalIgnoreCase))
+        if (!Enum.TryParse(categorieText, ignoreCase: true, out Categorie categorie) || !string.Equals(categorie.ToString(), categorieText, StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException($"Unknown vehicle category: '{categorieText}'.");
 
         string kenteken = await VehicleValueAsync("kenteken");
         string autoOmschrijving = await VehicleValueAsync("cOmschrijving");
         string fuelText = await VehicleValueAsync("brandstofSoort");
+
         if (!Enum.TryParse(fuelText, ignoreCase: true, out Brandstof brandstof) || !Enum.IsDefined(brandstof))
             throw new InvalidOperationException($"Unknown vehicle fuel type: '{fuelText}'.");
 
@@ -321,6 +345,60 @@ public sealed class RentWiseSteps : StepDefinitionsBase
         await RentWiseActions.SaveVehicleAndRefreshAsync(Page, _editedVehicleKenteken!);
     }
 
+    [When(@"I select the first reservation")]
+    public async Task SelectFirstReservation()
+    {
+        ILocator reservations = Page.GetByRole(AriaRole.Tabpanel, new() { Name = "Reserveringen", Exact = true });
+        ILocator firstReservation = reservations.GetByRole(AriaRole.Treegrid).Locator("tbody tr[role='row'][data-visible-index]").First;
+
+        await firstReservation.ClickAsync();
+
+        _sourceReservation = (
+            int.Parse(await GridActions.CellTextAsync(firstReservation, "Nummer"), CultureInfo.InvariantCulture),
+            await GridActions.CellTextAsync(firstReservation, "Kenteken"),
+            await GridActions.CellTextAsync(firstReservation, "Categorie"),
+            await GridActions.CellTextAsync(firstReservation, "Categorie omschrijving"));
+    }
+
+    [When(@"^I delete the new verhuurtariefsoort with code (.*)$")]
+    public async Task ICanDeleteTheNewVerhuurtariefsoort(string code)
+    {
+        ILocator grid = Page.Locator("dxbl-grid").Filter(new()
+        {
+            Visible = true,
+            Has = Page.GetByRole(AriaRole.Columnheader, new() { Name = "Code", Exact = true })
+        });
+        await Assertions.Expect(grid).ToHaveCountAsync(1);
+
+        int codeColumn = await GridActions.ColumnIndexAsync(grid, "Code");
+        ILocator codeCell = grid.Locator($"tbody tr > td:nth-child({codeColumn + 1})")
+            .Filter(new()
+            {
+                Visible = true,
+                HasTextRegex = new Regex($@"^\s*{Regex.Escape(code)}\s*$")
+            });
+        await Assertions.Expect(codeCell).ToHaveCountAsync(1);
+
+        await codeCell.Locator("xpath=..").ClickAsync();
+
+        ILocator deleteButton = Page.GetByTitle("Verwijderen", new() { Exact = true })
+            .Filter(new() { Visible = true });
+        await Assertions.Expect(deleteButton).ToHaveCountAsync(1);
+        await deleteButton.ClickAsync();
+        await Assertions.Expect(codeCell).ToHaveCountAsync(0);
+    }
+
+    [When(@"^I sort the table based on (.*) in descending order$")]
+    public async Task ISortTheTableBasedOnTheReservationNumber(string columnName)
+    {
+        ILocator header = Page.GetByRole(AriaRole.Columnheader, new() { Name = columnName, Exact = true });
+        while (!(await header.GetAttributeAsync("aria-sort")).Equals("descending", StringComparison.OrdinalIgnoreCase))
+        {
+            await header.ClickAsync();
+        }
+    }
+
+    // Then steps
     [Then(@"^the new quotation has been given a number$")]
     public async Task TheNewQuotationHasBeenGivenANumber()
     {
@@ -404,6 +482,45 @@ public sealed class RentWiseSteps : StepDefinitionsBase
             .Filter(new() { Has = Page.GetByRole(AriaRole.Gridcell, new() { Name = _editedVehicleKenteken!, Exact = true }) });
         ILocator standplaats = await GridActions.CellAsync(row, columnName);
         await Assertions.Expect(standplaats).ToHaveTextAsync(expectedCrediteur);
+    }
+
+    [Then(@"^the new verhuurtariefsoort with code (.*) and description (.*) should be visible in the table$")]
+    public async Task TheNewVerhuurtariefsoortShouldBeVisibleInTheTable(string code, string description)
+    {
+        ILocator grid = Page.Locator("dxbl-grid").Filter(new() { Visible = true, Has = Page.GetByRole(AriaRole.Columnheader, new() { Name = "Code", Exact = true }) });
+        await Assertions.Expect(grid).ToHaveCountAsync(1);
+
+        int codeColumn = await GridActions.ColumnIndexAsync(grid, "Code");
+        ILocator codeCell = grid.Locator($"tbody tr > td:nth-child({codeColumn + 1})").Filter(new() {Visible = true, HasTextRegex = new Regex($@"^\s*{Regex.Escape(code)}\s*$") });
+        await Assertions.Expect(codeCell).ToHaveCountAsync(1);
+
+        ILocator row = codeCell.Locator("xpath=..");
+        ILocator descriptionCell = await GridActions.CellAsync(row, "Omschrijving");
+        await Assertions.Expect(descriptionCell).ToHaveTextAsync(description);
+    }
+
+    [Then(@"^I no longer see the new verhuurtariefsoort with code (.*) in the table$")]
+    public async Task INoLongerSeeTheNewVerhuurtariefsoortInTheTable(string code)
+    {
+        ILocator row = Page.GetByRole(AriaRole.Row)
+            .Filter(new() { Has = Page.GetByRole(AriaRole.Gridcell, new() { Name = code, Exact = true }) });
+        await Assertions.Expect(row).ToHaveCountAsync(0);
+    }
+
+    [Then(@"^the copied reservation should be visible in the table with a reservation Nummer that is increased by one$")]
+    public async Task CopiedReservationIsVisibleInTheTableWithAnIncreasedReservationNummer()
+    {
+        Assert.That(_sourceReservation.HasValue, Is.True, "No source reservation was selected.");
+        var source = _sourceReservation!.Value;
+        int expectedNummer = source.Nummer + 1;
+        ILocator row = Page.GetByRole(AriaRole.Row)
+            .Filter(new() { Has = Page.GetByRole(AriaRole.Gridcell, new() { Name = expectedNummer.ToString(CultureInfo.InvariantCulture), Exact = true }) });
+        await Assertions.Expect(row).ToHaveCountAsync(1);
+
+        Assert.That(await GridActions.CellTextAsync(row, "Nummer"), Is.EqualTo(expectedNummer.ToString(CultureInfo.InvariantCulture)), "Nummer");
+        Assert.That(await GridActions.CellTextAsync(row, "Kenteken"), Is.EqualTo(source.Kenteken), "Kenteken");
+        Assert.That(await GridActions.CellTextAsync(row, "Categorie"), Is.EqualTo(source.Categorie), "Categorie");
+        Assert.That(await GridActions.CellTextAsync(row, "Categorie omschrijving"), Is.EqualTo(source.CategorieOmschrijving), "Categorie omschrijving");
     }
 
     public async Task<ILocator> FindUpdatedCrediteurRowAsync(string category)

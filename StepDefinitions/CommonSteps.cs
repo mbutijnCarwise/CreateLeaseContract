@@ -84,6 +84,14 @@ public sealed class CommonSteps : StepDefinitionsBase
             .Filter(new() { Visible = true }).First.ClickAsync();
     }
 
+    [When(@"^I click on link (.*)$")]
+    public async Task ClickOnLink(string linkName)
+    {
+        // Use the visible link: hidden copies (e.g. on tabs that are open in the background) can come first.
+        await Page.GetByRole(AriaRole.Link, new() { Name = linkName, Exact = true })
+            .Filter(new() { Visible = true }).First.ClickAsync();
+    }
+
     [When(@"^I click on the second button (.*)$")]
     public async Task ClickOnTheSecondButton(string buttonName)
     {
