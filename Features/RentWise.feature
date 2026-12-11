@@ -43,7 +43,30 @@ Feature: RentWise rental agreement tablet signing
     And the new added quotation is present
 
 
-  Scenario: 03. Make a new reservation in Beschikbare auto's
+  @reloadEmptyForm
+  Scenario: 03. Make a new reservation
+    Given I have navigated to Reserveringen in the sub menu of Verhuuractiviteiten
+    Then the label Reserveringen is present
+    When I click on button Toevoegen
+    And I fill in the Reservering fields in Planning
+      | Huurder      | Categorie | ReserveringOpCategorie | UpgradeToegestaan | Inhuur | DowngradeToegestaan | InhuurViaLease | Crediteur | Brandstofsoort | Aandrijving | Voertuigtype  | Voertuigsoort |
+      | mbu_debiteur | A         | false                  | false             | false  | false               | false          |           | Diesel         | Automaat    | Groepsvervoer | Inhuur        |
+    And I click on tab Huurder / debiteur
+    And I fill in the Huurder field with DEBITEUR
+    And I click on tab Voorwaarden
+    And I fill in Soort: ROUTZ and Eenheid: MAAND30 in the Voorwaarden tab
+    And I click on button Opslaan
+    And I click on button Nee
+    And I click on tab Planning
+    And I store the reservation number
+    And I click on button Opslaan en sluiten
+    And I click on tab Reserveringen
+    And I filter on Alle
+    And I sort the table based on Nummer in descending order
+    Then this new reservation should be visible in the table
+
+
+  Scenario: 04. Make a new reservation in Beschikbare auto's
     Given I have navigated to Beschikbare auto's in the sub menu of Verhuuractiviteiten
     Then the label Beschikbare auto's is present
     When I select the first vehicle
@@ -56,13 +79,14 @@ Feature: RentWise rental agreement tablet signing
     And I fill in Soort: SL and Eenheid: MAAND20 in the Voorwaarden tab
     And I click on button Opslaan
     And I click on button Nee
+    And I click on tab Planning
     And I store the reservation number
     And I click on button Opslaan en sluiten
     And I click on tab Reserveringen
     Then this new reservation should be visible in the table
     
 
-  Scenario: 04. Copy a reservation
+  Scenario: 05. Copy a reservation
     Given I have navigated to Reserveringen in the sub menu of Verhuuractiviteiten
     Then the label Reserveringen is present
     When I sort the table based on Nummer in descending order
@@ -72,14 +96,14 @@ Feature: RentWise rental agreement tablet signing
     #Then the copied reservation should be visible in the table with a reservation Nummer that is increased by one
 
 
-  Scenario: 05. Navigate in Wagenpark
+  Scenario: 06. Navigate in Wagenpark
     Given I have navigated to Wagenpark in the sub menu of Verhuuractiviteiten
     When I click on tab Wagenpark
     Then the label Wagenpark is present
     And I should see the table with all the categories
 
 
-  Scenario: 06. Change a Vehicle in Wagenpark
+  Scenario: 07. Change a Vehicle in Wagenpark
     Given I have navigated to Wagenpark in the sub menu of Verhuuractiviteiten
     When I open Category A
     And I rightclick on the first vehicle in Category A and select Wijzigen
@@ -94,7 +118,7 @@ Feature: RentWise rental agreement tablet signing
     Then the updated crediteur should be visible in the row A under Standplaats as Consulting Jansen Partners Oudeweg 7 A 1222 AE Amersfoort
 
 
-  Scenario: 07. Create and delete a new Verhuurtariefsoort
+  Scenario: 08. Create and delete a new Verhuurtariefsoort
     Given I have navigated to Verhuurtariefsoorten in the sub menu of Algemeen
     When I click on link Nieuw
     Then the label Nieuwe verhuurtariefsoort is present
@@ -108,11 +132,39 @@ Feature: RentWise rental agreement tablet signing
     Then I no longer see the new verhuurtariefsoort with code VERHUURTARIEFSO in the table
 
 
+  @reloadEmptyForm
+  Scenario: 09. Make a new Overeenkomst
+    Given I have navigated to Overeenkomsten in the sub menu of Verhuuractiviteiten
+    Then the label Overeenkomsten is present
+    When I click on button Toevoegen
+    And I fill in the Overeenkomst fields in Planning
+      | Huurder      | Categorie | ReserveringOpCategorie | UpgradeToegestaan | Inhuur | DowngradeToegestaan | InhuurViaLease | Crediteur | Brandstofsoort | Aandrijving | Voertuigtype | Voertuigsoort |
+      | mbu_debiteur | A         | false                  | false             | false  | false               | false          |           | Benzine        | Handmatig   | Personen     | Rental        |
+    And I fill in the Beginstand field with 350
+    And I click on tab Huurder / debiteur
+    And I fill in the Huurder field with DEBITEUR
+    And I click on tab Voorwaarden
+    And I fill in Soort: SL and Eenheid: MAAND20 in the Voorwaarden tab
+    And I click on button Opslaan
+    Then I should see the validation message: Kenteken moet ingevuld zijn.
+    When I click on tab Planning
+    And I double click the first available car
+    Then the kenteken field should be filled in
+    When I click on button Opslaan
+    And I click on button Nee
+    And I store the reservation number
+    And I click on button Opslaan en sluiten
+    And I click on button Nee
+    And I click on tab Overeenkomsten
+    And I filter on Alle
+    And I sort the table based on Nummer in descending order
+    Then this new overeenkomst should be visible in the table
+
   # As a RentWise user
   # I want to prepare a rental agreement for tablet signing and find it in DocWise
   # So that I can verify the signature and document ID
   @rentWiseTabletSigning @desktop
-  Scenario: 08. Prepare a rental agreement for smartphone signing and verify it in DocWise (this scenario is based on 309220
+  Scenario: 10. Prepare a rental agreement for smartphone signing and verify it in DocWise (this scenario is based on 309220)
     Given I have navigated to Overeenkomsten in the sub menu of Verhuuractiviteiten
     When I double-click the top digitally unsigned vehicle agreement
     #Then the selected rental agreement is shown

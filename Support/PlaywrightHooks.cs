@@ -8,12 +8,14 @@ namespace CW2.PlaywrightTests.Support;
 public sealed class PlaywrightHooks
 {
     private readonly IObjectContainer _objectContainer;
+    private readonly ScenarioContext _scenarioContext;
     private IPlaywright? _playwright;
     private IBrowser? _browser;
 
-    public PlaywrightHooks(IObjectContainer objectContainer)
+    public PlaywrightHooks(IObjectContainer objectContainer, ScenarioContext scenarioContext)
     {
         _objectContainer = objectContainer;
+        _scenarioContext = scenarioContext;
     }
 
     [BeforeTestRun]
@@ -30,7 +32,22 @@ public sealed class PlaywrightHooks
         });
 
         IPage page = await _browser.NewPageAsync();
-        _objectContainer.RegisterInstanceAs(new ActivePage(page));
+        _objectContainer.RegisterInstanceAs(new ActivePage(page)
+        {
+            AllowEmptyFormRecovery = _scenarioContext.ScenarioInfo.Tags.Contains("reloadEmptyForm")
+        });
+    }
+
+    [BeforeStep]
+    public void LimitEmptyFormRecovery()
+    {
+        ActivePage activePage = _objectContainer.Resolve<ActivePage>();
+        if (activePage.PendingEmptyFormNavigation is not { } pending)
+            return;
+
+        string step = _scenarioContext.StepContext.StepInfo.Text;
+        if (step != $"the label {pending.List} is present" && step != "I click on button Toevoegen")
+            activePage.PendingEmptyFormNavigation = null;
     }
 
     [AfterScenario]

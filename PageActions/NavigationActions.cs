@@ -5,6 +5,62 @@ namespace CW2.PlaywrightTests.PageActions;
 
 internal static class NavigationActions
 {
+    public static async Task NavigateWithErrorReloadAsync(IPage page, Func<Task> navigate, ILocator ready)
+    {
+        ILocator error = page.GetByText("Er is een onverwachte fout opgetreden.", new() { Exact = false })
+            .Filter(new() { Visible = true }).First;
+
+        for (int attempt = 0; attempt < 2; attempt++)
+        {
+            try
+            {
+                if (!await error.IsVisibleAsync())
+                    await navigate();
+
+                await ready.Filter(new() { Visible = true }).Or(error).First
+                    .WaitForAsync(new() { State = WaitForSelectorState.Visible });
+                if (!await error.IsVisibleAsync())
+                    return;
+            }
+            catch (Exception ex) when (ex is PlaywrightException or TimeoutException)
+            {
+                if (!await error.IsVisibleAsync())
+                    throw;
+            }
+
+            if (attempt == 1)
+                throw new InvalidOperationException("The application error returned after reloading during navigation.");
+
+            TestContext.Out.WriteLine("Application error during navigation; clicking Herladen and retrying once.");
+            var navigated = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            void OnFrameNavigated(object? sender, IFrame frame)
+            {
+                if (frame == page.MainFrame)
+                    navigated.TrySetResult();
+            }
+
+            page.FrameNavigated += OnFrameNavigated;
+            try
+            {
+                await page.GetByRole(AriaRole.Link, new() { Name = "Herladen", Exact = true })
+                    .Filter(new() { Visible = true }).ClickAsync();
+                try
+                {
+                    await navigated.Task.WaitAsync(TimeSpan.FromSeconds(30));
+                }
+                catch (TimeoutException ex)
+                {
+                    throw new TimeoutException("Herladen did not navigate the page within 30 seconds.", ex);
+                }
+                await using IJSHandle loaded = await page.WaitForFunctionAsync("() => document.readyState !== 'loading'");
+            }
+            finally
+            {
+                page.FrameNavigated -= OnFrameNavigated;
+            }
+        }
+    }
+
     public static async Task OpenGroupAsync(IPage page, string groupName)
     {
         ILocator navigation = page.GetByRole(AriaRole.Navigation)

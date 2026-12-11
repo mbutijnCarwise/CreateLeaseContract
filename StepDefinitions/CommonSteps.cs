@@ -79,6 +79,27 @@ public sealed class CommonSteps : StepDefinitionsBase
     [When(@"^I click on button (.*)$")]
     public async Task ClickOnButton(string buttonName)
     {
+        if (buttonName == "Toevoegen" && ActivePage.PendingEmptyFormNavigation is { } pending)
+        {
+            ActivePage.PendingEmptyFormNavigation = null;
+            ILocator ready = Page.GetByLabel("Reservering op categorie", new() { Exact = true })
+                .Filter(new() { Visible = true }).First;
+            await NavigationActions.NavigateWithErrorReloadAsync(Page, async () =>
+            {
+                if (await ready.IsVisibleAsync())
+                    return;
+
+                ILocator heading = Page.GetByRole(AriaRole.Heading, new() { Name = pending.List, Exact = true })
+                    .Filter(new() { Visible = true }).First;
+                if (!await heading.IsVisibleAsync())
+                    await pending.Reopen();
+
+                await Page.GetByRole(AriaRole.Button, new() { Name = buttonName, Exact = true })
+                    .Filter(new() { Visible = true }).First.ClickAsync();
+            }, ready);
+            return;
+        }
+
         // Use the visible button: hidden copies (e.g. on tabs that are open in the background) can come first.
         await Page.GetByRole(AriaRole.Button, new() { Name = buttonName, Exact = true })
             .Filter(new() { Visible = true }).First.ClickAsync();

@@ -1,3 +1,4 @@
+using CW2.PlaywrightTests.PageActions;
 using CW2.PlaywrightTests.StepDefinitions;
 using CW2.PlaywrightTests.Support;
 using Microsoft.Playwright;
@@ -8,6 +9,164 @@ namespace CW2.PlaywrightTests.HelperTests;
 
 public class NavigationActionsTests : PageTest
 {
+    [TestCase("Overeenkomsten", "none", 1)]
+    [TestCase("Overeenkomsten", "before", 2)]
+    [TestCase("Overeenkomsten", "after", 2)]
+    [TestCase("Reserveringen", "before", 2)]
+    [TestCase("Reserveringen", "after", 2)]
+    public async Task OpensEmptyFormAfterRecoveringFromApplicationError(string list, string failure, int expectedLoads)
+    {
+        int loads = 0;
+        await Context.RouteAsync("https://navigation.test/module", route =>
+        {
+            loads++;
+            bool firstLoad = loads == 1;
+            string errorState = firstLoad && failure == "before" ? "" : "hidden";
+            string listState = firstLoad ? "" : "hidden";
+            string onAdd = firstLoad && failure == "after" ? "error" : "form";
+            return route.FulfillAsync(new()
+            {
+                ContentType = "text/html",
+                Body = $"""
+                    <nav><span onclick="document.getElementById('tab').hidden = false">Verhuuractiviteiten</span></nav>
+                    <button id="tab" role="tab" hidden onclick="document.getElementById('list').hidden = false">{list}</button>
+                    <section id="list" {listState}>
+                      <h1>{list}</h1>
+                      <button onclick="document.getElementById('{onAdd}').hidden = false">Toevoegen</button>
+                    </section>
+                    <section id="form" hidden>
+                      <label><input type="checkbox">Reservering op categorie</label>
+                    </section>
+                    <div id="error" {errorState}>Er is een onverwachte fout opgetreden. <a href="/module">Herladen</a></div>
+                    """
+            });
+        });
+        await Page.GotoAsync("https://navigation.test/module");
+        var activePage = new ActivePage(Page);
+        activePage.PendingEmptyFormNavigation = (list, async () =>
+        {
+            await Page.GetByText("Verhuuractiviteiten", new() { Exact = true }).ClickAsync();
+            await Page.GetByRole(AriaRole.Tab, new() { Name = list, Exact = true }).ClickAsync();
+        });
+        var steps = new CommonSteps(activePage);
+
+        await steps.ClickOnButton("Toevoegen");
+
+        Assert.That(loads, Is.EqualTo(expectedLoads));
+        Assert.That(activePage.PendingEmptyFormNavigation, Is.Null);
+        await Expect(Page.GetByLabel("Reservering op categorie")).ToBeVisibleAsync();
+    }
+
+    [Test]
+    public async Task DoesNotReloadAnUntaggedButtonClick()
+    {
+        await Page.SetContentAsync("""
+            <button onclick="document.getElementById('result').textContent = 'clicked'">Toevoegen</button>
+            <div id="result"></div>
+            <div>Er is een onverwachte fout opgetreden. <a href="/">Herladen</a></div>
+            """);
+
+        await new CommonSteps(new ActivePage(Page)).ClickOnButton("Toevoegen");
+
+        await Expect(Page.Locator("#result")).ToHaveTextAsync("clicked");
+    }
+
+    [TestCase(0, 1)]
+    [TestCase(1, 2)]
+    public async Task ReloadsApplicationErrorOnceDuringNavigation(int errors, int expectedLoads)
+    {
+        int loads = 0;
+        await Context.RouteAsync("https://navigation.test/module", route =>
+        {
+            loads++;
+            return route.FulfillAsync(new()
+            {
+                ContentType = "text/html",
+                Body = $"""
+                    <button onclick="document.getElementById('{(loads <= errors ? "error" : "ready")}').hidden = false">Open</button>
+                    <div id="error" hidden>Er is een onverwachte fout opgetreden. <a href="/module">Herladen</a></div>
+                    <div id="ready" hidden>Vehicles ready</div>
+                    """
+            });
+        });
+        await Page.GotoAsync("https://navigation.test/module");
+
+        await NavigationActions.NavigateWithErrorReloadAsync(Page,
+            () => Page.GetByRole(AriaRole.Button, new() { Name = "Open" }).ClickAsync(),
+            Page.GetByText("Vehicles ready"));
+
+        Assert.That(loads, Is.EqualTo(expectedLoads));
+        await Expect(Page.GetByText("Vehicles ready")).ToBeVisibleAsync();
+    }
+
+    [Test]
+    public async Task WaitsForDelayedReloadBeforeRetryingNavigation()
+    {
+        int loads = 0;
+        await Context.RouteAsync("https://navigation.test/module", route =>
+        {
+            loads++;
+            return route.FulfillAsync(new()
+            {
+                ContentType = "text/html",
+                Body = loads == 1
+                    ? """
+                      <div>Er is een onverwachte fout opgetreden.
+                        <a href="/module" onclick="event.preventDefault(); setTimeout(() => location.reload(), 300)">Herladen</a>
+                      </div>
+                      """
+                    : """<button onclick="document.getElementById('ready').hidden = false">Open</button><div id="ready" hidden>Ready</div>"""
+            });
+        });
+        await Page.GotoAsync("https://navigation.test/module");
+
+        await NavigationActions.NavigateWithErrorReloadAsync(Page,
+            () => Page.GetByRole(AriaRole.Button, new() { Name = "Open" }).ClickAsync(),
+            Page.GetByText("Ready"));
+
+        Assert.That(loads, Is.EqualTo(2));
+        await Expect(Page.GetByText("Ready")).ToBeVisibleAsync();
+    }
+
+    [Test]
+    public async Task StopsIfApplicationErrorReturnsAfterReload()
+    {
+        int loads = 0;
+        await Context.RouteAsync("https://navigation.test/module", route =>
+        {
+            loads++;
+            return route.FulfillAsync(new()
+            {
+                ContentType = "text/html",
+                Body = """
+                    <button onclick="document.getElementById('error').hidden = false">Open</button>
+                    <div id="error" hidden>Er is een onverwachte fout opgetreden. <a href="/module">Herladen</a></div>
+                    <div hidden>Vehicles ready</div>
+                    """
+            });
+        });
+        await Page.GotoAsync("https://navigation.test/module");
+
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await NavigationActions.NavigateWithErrorReloadAsync(Page,
+                () => Page.GetByRole(AriaRole.Button, new() { Name = "Open" }).ClickAsync(),
+                Page.GetByText("Vehicles ready")));
+
+        Assert.That(exception!.Message, Does.Contain("returned after reloading"));
+        Assert.That(loads, Is.EqualTo(2));
+    }
+
+    [Test]
+    public async Task DoesNotReloadForUnrelatedNavigationFailures()
+    {
+        await Page.SetContentAsync("<div>Vehicles ready</div>");
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await NavigationActions.NavigateWithErrorReloadAsync(Page,
+                () => throw new InvalidOperationException("Navigation failed"),
+                Page.GetByText("Vehicles ready")));
+        Assert.That(exception!.Message, Is.EqualTo("Navigation failed"));
+    }
+
     private async Task PrepareModuleAsync(bool activitiesExpanded, bool ignoreFirstToggle)
     {
         await Context.RouteAsync("https://navigation.test/module", route => route.FulfillAsync(new()

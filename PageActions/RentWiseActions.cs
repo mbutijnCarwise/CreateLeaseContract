@@ -8,6 +8,17 @@ namespace CW2.PlaywrightTests.PageActions;
 /// <summary>Reusable RentWise actions that are used by the RentWise steps and tested in HelperTests.</summary>
 internal static class RentWiseActions
 {
+    public static ILocator PlanningPanel(IPage page) =>
+        page.GetByRole(AriaRole.Tabpanel, new() { NameRegex = new Regex(@"^Planning\b") })
+            .Filter(new() { Visible = true });
+
+    public static async Task SelectPlanningOptionAsync(IPage page, string label, string value)
+    {
+        await PlanningPanel(page).GetByLabel(label, new() { Exact = true }).ClickAsync();
+        await page.GetByRole(AriaRole.Option, new() { Name = value, Exact = true })
+            .Filter(new() { Visible = true }).ClickAsync();
+    }
+
     public static async Task<string> SelectLookupValueAsync(IPage page, string label, string? value = null)
     {
         ILocator field = page.GetByLabel(label, new() { Exact = true }).Filter(new() { Visible = true });
@@ -40,10 +51,12 @@ internal static class RentWiseActions
 
     public static async Task<int> ReadReservationNumberAsync(IPage page)
     {
-        await page.GetByRole(AriaRole.Tab, new() { Name = "Planning", Exact = true })
-            .Filter(new() { Visible = true }).ClickAsync();
-        ILocator nummer = page.GetByLabel("Nummer", new() { Exact = true })
-            .Filter(new() { Visible = true });
+        ILocator nummer = page.GetByLabel("Nummer", new() { Exact = true }).Filter(new() { Visible = true });
+        if (!await nummer.IsVisibleAsync())
+        {
+            await page.GetByRole(AriaRole.Tab, new() { NameRegex = new Regex(@"^Planning\b") })
+                .Filter(new() { Visible = true }).ClickAsync();
+        }
         await Assertions.Expect(nummer).ToHaveValueAsync(new Regex(@"^[0-9]+$"));
         return int.Parse(await nummer.InputValueAsync(), CultureInfo.InvariantCulture);
     }
